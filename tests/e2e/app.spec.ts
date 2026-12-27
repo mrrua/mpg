@@ -28,9 +28,14 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
   const second = "second-test-password";
 
   await test.step("sign up needs a confirmed email", async () => {
-    await page.goto("/");
+    await page.goto("/garage");
     await expect(page).toHaveURL(/login/);
-    await page.getByRole("link", { name: "Create an account" }).click();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Know what each mile costs");
+    await expect(page.getByRole("status")).toHaveText("$0.286");
+    await page.getByLabel("Insurance").uncheck();
+    await expect(page.getByRole("status")).toHaveText("$0.171");
+    await page.getByRole("link", { name: "Create an account" }).first().click();
     await page.getByLabel("Name").fill("Test Driver");
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(first);
@@ -162,6 +167,8 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
   });
 
   await test.step("no sideways scrolling", async () => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/garage/);
     for (const url of ["/garage", "/reports", "/settings", "/vehicles/new"]) {
       await page.goto(url);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), url).toBeLessThanOrEqual(0);

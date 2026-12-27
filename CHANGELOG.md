@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.2.0 (2026-12-27)
+
+- A home page that shows what mpg does, with a cost per mile example you can try
+- Links to mpg show a preview image when shared
+
 ## 0.1.1 (2026-12-27)
 
 - Fixed the container build, which stopped while installing the database library
