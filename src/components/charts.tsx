@@ -58,9 +58,9 @@ function Legend({ series, line }: { series: Series[]; line?: boolean }) {
 function Table({ p }: { p: Props }) {
   return (
     <details className="mt-3">
-      <summary className="link inline-block">Show the numbers</summary>
-      <div className="mt-2 max-h-80 overflow-auto">
-        <table className="table">
+      <summary className="link link-tap">Show the numbers</summary>
+      <div className="mt-3 max-h-80 overflow-auto">
+        <table className="table table-flush">
           <thead><tr><th>{p.x === "month" ? "Month" : "Date"}</th>{p.series.map((s) => <th key={s.key} className="r">{s.name}</th>)}</tr></thead>
           <tbody>
             {p.rows.map((r) => (

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveVehicle, type VehicleInput } from "@/lib/actions";
 import { useToday } from "./use-today";
-import { ErrorNote, Field, useSave } from "./ui";
+import { ErrorNote, Field, Submit, useSave } from "./ui";
 
 export function VehicleForm({ id, initial, unit }: { id: string | null; initial: VehicleInput; unit: string }) {
   const [v, setV] = useState(initial);
@@ -18,21 +18,21 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
       const r = await save(() => saveVehicle(id, v));
       if (r) router.push(`/vehicles/${r.id}`);
     }}>
-      <Field label="Name" placeholder="Family wagon" required maxLength={60} {...bind("name")} />
+      <Field label="Name" placeholder="Family wagon" autoComplete="off" required maxLength={60} {...bind("name")} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Field label="Year" inputMode="numeric" {...bind("year")} />
-        <Field label="Make" {...bind("make")} />
-        <Field label="Model" {...bind("model")} />
+        <Field label="Year" suffix="optional" autoComplete="off" inputMode="numeric" {...bind("year")} />
+        <Field label="Make" suffix="optional" autoComplete="off" autoCapitalize="words" {...bind("make")} />
+        <div className="max-sm:col-span-2"><Field label="Model" suffix="optional" autoComplete="off" autoCapitalize="words" {...bind("model")} /></div>
       </div>
-      <Field label="License plate" suffix="optional" {...bind("plate")} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="License plate" suffix="optional" autoComplete="off" autoCapitalize="characters" {...bind("plate")} />
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
         <Field label="Odometer when tracking starts" suffix={unit} inputMode="decimal" required {...bind("startOdometer")} />
         <Field label="On this date" type="date" required {...bind("startDate")} />
       </div>
-      <p className="text-sm text-muted">Bringing in older records? Use the date and reading of the earliest one.</p>
+      <p className="-mt-2 text-sm text-muted">Bringing in older records? Use the date and reading of the earliest one.</p>
       <ErrorNote>{problem?.error}</ErrorNote>
       <div className="flex gap-3">
-        <button className="btn btn-main" disabled={pending}>{id ? "Save vehicle" : "Add vehicle"}</button>
+        <Submit pending={pending} busy={id ? "Saving" : "Adding"}>{id ? "Save vehicle" : "Add vehicle"}</Submit>
         <Link className="btn" href={id ? `/vehicles/${id}` : "/garage"}>Cancel</Link>
       </div>
     </form>

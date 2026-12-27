@@ -23,8 +23,8 @@ export function CostDemo() {
     <div>
       <div className="sign">
         <div className="px-6 pt-6 pb-4 sm:px-8">
-          <p className="text-lg font-semibold">Cost per mile</p>
-          <p className="num text-7xl leading-none font-extrabold tracking-tight sm:text-8xl" role="status">${(total / MILES).toFixed(3)}</p>
+          <p className="text-lg leading-tight font-semibold">Cost per mile</p>
+          <p className="num mt-2 text-7xl leading-none font-extrabold tracking-tight sm:text-8xl" role="status">${(total / MILES).toFixed(3)}</p>
           <p className="num mt-3">${total.toLocaleString("en-US")} over {MILES.toLocaleString("en-US")} miles</p>
         </div>
       </div>

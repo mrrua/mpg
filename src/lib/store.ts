@@ -39,7 +39,7 @@ export function saveCategory(userId: string, id: string | null, name: string) {
 
 export function deleteCategory(userId: string, id: string) {
   const own = db.select().from(categories).where(and(eq(categories.id, id), eq(categories.userId, userId))).get();
-  if (!own) throw new UserError("That category isn't yours to delete.");
+  if (!own) throw new UserError("That category isn’t yours to delete.");
   const used = db.select({ n: count() }).from(eventItems).where(eq(eventItems.categoryId, id)).get()!.n;
   if (used) throw new UserError(`${own.name} is used on ${used} ${used === 1 ? "entry" : "entries"}. Move them to another category first.`);
   db.delete(categories).where(eq(categories.id, id)).run();

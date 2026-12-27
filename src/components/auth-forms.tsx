@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { ErrorNote, Field } from "./ui";
+import { ErrorNote, Field, Submit } from "./ui";
 
 type Reply = { error: { code?: string; status?: number; message?: string } | null };
 
@@ -55,10 +55,10 @@ export function LoginForm({ notice }: { notice?: string }) {
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       <ErrorNote>{error}</ErrorNote>
-      <button className="btn btn-main w-full" disabled={pending}>Log in</button>
+      <Submit className="btn btn-main w-full" pending={pending} busy="Logging in">Log in</Submit>
       <p className="flex flex-wrap justify-between gap-3">
-        <Link className="link" href="/signup">Create an account</Link>
-        <Link className="link" href="/forgot">Forgot your password?</Link>
+        <Link className="link link-tap" href="/signup">Create an account</Link>
+        <Link className="link link-tap" href="/forgot">Forgot your password?</Link>
       </p>
     </form>
   );
@@ -67,7 +67,7 @@ export function LoginForm({ notice }: { notice?: string }) {
 export function SignupForm() {
   const { pending, error, send } = useAuthForm();
   const [sentTo, setSentTo] = useState("");
-  if (sentTo) return <Sent title="Check your email">We sent a link to {sentTo}. Open it to confirm your address and get into your garage.</Sent>;
+  if (sentTo) return <Sent title="Check your email">We sent a link to <strong className="break-words">{sentTo}</strong>. Open it to confirm your address and get into your garage.</Sent>;
   return (
     <form className="space-y-5" onSubmit={async (e) => {
       const v = values(e);
@@ -78,8 +78,8 @@ export function SignupForm() {
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
-      <button className="btn btn-main w-full" disabled={pending}>Create account</button>
-      <p>Already have one? <Link className="link" href="/login">Log in</Link></p>
+      <Submit className="btn btn-main w-full" pending={pending} busy="Creating account">Create account</Submit>
+      <p>Already have one? <Link className="link link-tap" href="/login">Log in</Link></p>
     </form>
   );
 }
@@ -87,7 +87,7 @@ export function SignupForm() {
 export function ForgotForm() {
   const { pending, error, send } = useAuthForm();
   const [sentTo, setSentTo] = useState("");
-  if (sentTo) return <Sent title="Check your email">If {sentTo} has an account, a reset link is on its way. It works for 30 minutes.</Sent>;
+  if (sentTo) return <Sent title="Check your email">If <strong className="break-words">{sentTo}</strong> has an account, a reset link is on its way. It works for 30 minutes.</Sent>;
   return (
     <form className="space-y-5" onSubmit={async (e) => {
       const v = values(e);
@@ -97,8 +97,8 @@ export function ForgotForm() {
       <p>Enter your email and we’ll send you a link to choose a new one.</p>
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <ErrorNote>{error}</ErrorNote>
-      <button className="btn btn-main w-full" disabled={pending}>Send reset link</button>
-      <p><Link className="link" href="/login">Back to log in</Link></p>
+      <Submit className="btn btn-main w-full" pending={pending} busy="Sending">Send reset link</Submit>
+      <p><Link className="link link-tap" href="/login">Back to log in</Link></p>
     </form>
   );
 }
@@ -121,7 +121,7 @@ export function ResetForm({ token }: { token: string }) {
       <h1>Choose a new password</h1>
       <Field label="New password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
-      <button className="btn btn-main w-full" disabled={pending}>Change password</button>
+      <Submit className="btn btn-main w-full" pending={pending} busy="Changing password">Change password</Submit>
     </form>
   );
 }
@@ -132,7 +132,7 @@ function Sent({ title, children }: { title: string; children: React.ReactNode })
       <h1>{title}</h1>
       <p>{children}</p>
       <p>Nothing there after a few minutes? Look in spam, then try again.</p>
-      <p><Link className="link" href="/login">Back to log in</Link></p>
+      <p><Link className="link link-tap" href="/login">Back to log in</Link></p>
     </div>
   );
 }
@@ -153,7 +153,7 @@ export function PasswordForm() {
       <Field label="Current password" name="current" type="password" autoComplete="current-password" required />
       <Field label="New password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
-      <button className="btn" disabled={pending}>Change password</button>
+      <Submit className="btn" pending={pending} busy="Changing password">Change password</Submit>
       <p role="status">{done && "Password changed. Your other devices were logged out."}</p>
     </form>
   );
@@ -171,7 +171,7 @@ export function DeleteAccountForm() {
         <p>This deletes your account, every vehicle and all their history. It can’t be undone. Export your history from Reports first if you want a copy.</p>
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
         <ErrorNote>{error}</ErrorNote>
-        <button className="btn btn-danger" disabled={pending}>Delete everything</button>
+        <Submit className="btn btn-delete" pending={pending} busy="Deleting">Delete everything</Submit>
       </form>
     </details>
   );
@@ -181,7 +181,7 @@ export function LogoutButton() {
   const { pending, error, send } = useAuthForm();
   return (
     <div>
-      <button className="btn" disabled={pending} onClick={async () => { if (await send(() => authClient.signOut())) window.location.assign("/login"); }}>Log out</button>
+      <Submit className="btn" pending={pending} busy="Logging out" onClick={async () => { if (await send(() => authClient.signOut())) window.location.assign("/login"); }}>Log out</Submit>
       <ErrorNote>{error}</ErrorNote>
     </div>
   );

@@ -114,13 +114,13 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
 
   if (!raw.date?.trim()) return fail("No date");
   const date = parseDate(raw.date, o.dateFormat);
-  if (!date) return fail(`Can't read the date "${raw.date.trim().slice(0, 30)}"`);
+  if (!date) return fail(`Can’t read the date “${raw.date.trim().slice(0, 30)}”`);
 
   const n = (k: FieldKey) => parseNumber(raw[k], o.decimal);
   const [odometer, volume, unitPrice] = [n("odometer"), n("volume"), n("unitPrice")];
   let cost = n("cost");
   for (const [label, v] of [["odometer", odometer], ["fuel amount", volume], ["fuel price", unitPrice], ["cost", cost]] as const) {
-    if (v !== null && Number.isNaN(v)) return fail(`The ${label} isn't a number`);
+    if (v !== null && Number.isNaN(v)) return fail(`The ${label} isn’t a number`);
     if (v !== null && v < 0) return fail(`The ${label} is negative`);
     if (v !== null && v > 1e9) return fail(`The ${label} is too large`);
   }

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { saveEvent, type EventInput } from "@/lib/actions";
 import { parseEntry } from "@/lib/entry";
 import { useToday } from "./use-today";
-import { Check, ErrorNote, Field, Select, useSave } from "./ui";
+import { Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
 
 type Fuel = "volume" | "price" | "total";
 type Props = {
@@ -66,7 +66,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
 
   return (
     <form className="mt-6 max-w-lg space-y-5" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 min-[360px]:grid-cols-2">
         <Field label="Date" type="date" required {...text("date")} />
         <Field label="Odometer" suffix={isFuel ? units.distance : `${units.distance}, optional`} inputMode="decimal" required={isFuel} autoFocus={!eventId}
           hint={lastOdometer ? `Last: ${lastOdometer}` : undefined} {...text("odometer")} />
@@ -76,7 +76,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
         <>
           <fieldset>
             <legend className="mb-2 text-sm text-muted">Fill in any two and the third is worked out.</legend>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 items-end gap-3">
               <Field label="Amount" suffix={units.volume} required {...fuel("volume", v.volume)} />
               <Field label={`Price/${units.volume}`} {...fuel("price", price)} />
               <Field label="Total" suffix={units.currency} required {...fuel("total", v.items[0].cost)} />
@@ -97,13 +97,13 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
               <div key={i} className="panel space-y-3 p-4">
                 <Field label="Description" placeholder={v.type === "service" ? "Oil and filter change" : "Six-month policy"} maxLength={200}
                   value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-3 min-[360px]:grid-cols-2">
                   <Select label="Category" value={it.categoryId} onChange={(e) => setItem(i, { categoryId: e.target.value })}>
                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select>
                   <Field label="Cost" suffix={units.currency} inputMode="decimal" required value={it.cost} onChange={(e) => setItem(i, { cost: e.target.value })} />
                 </div>
-                {v.items.length > 1 && <button type="button" className="link" onClick={() => set({ items: v.items.filter((_, n) => n !== i) })}>Remove this line</button>}
+                {v.items.length > 1 && <button type="button" className="link link-tap" aria-label={`Remove line ${i + 1}`} onClick={() => set({ items: v.items.filter((_, n) => n !== i) })}>Remove this line</button>}
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -128,7 +128,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
         )
         : <ErrorNote>{problem?.error}</ErrorNote>}
       <div className="flex gap-3">
-        <button className="btn btn-main flex-1 sm:flex-none" disabled={pending}>{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</button>
+        <Submit className="btn btn-main flex-1 sm:flex-none" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
         <Link className="btn" href={back}>Cancel</Link>
       </div>
     </form>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/chrome";
 import { EventForm } from "@/components/event-form";
 import { ConfirmButton } from "@/components/ui";
 import { deleteEvent } from "@/lib/actions";
@@ -17,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
   const e = eventsFor(user.id, vehicle.id).find((x) => x.id === eventId) ?? notFound();
   return (
     <>
-      <p className="font-semibold text-muted">{vehicle.name}</p>
+      <BackLink href={`/vehicles/${vehicle.id}`}>{vehicle.name}</BackLink>
       <h1>Edit {NAMES[e.type]}</h1>
       <EventForm
         vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id), e.type)} lastOdometer=""

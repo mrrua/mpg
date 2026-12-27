@@ -55,6 +55,11 @@ export function useSave() {
   return { pending, problem, save, clear: () => setProblem(null) };
 }
 
+/** Says what it's doing while it works, and can't be pressed twice. */
+export function Submit({ pending, busy, className = "btn btn-main", disabled, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { pending: boolean; busy: string }) {
+  return <button className={className} disabled={pending || disabled} {...props}>{pending ? `${busy}…` : children}</button>;
+}
+
 /** Asks once more, in place, before doing something that can't be undone. */
 export function ConfirmButton({ label, question, confirm, action, after }: {
   label: string; question: string; confirm: string; action: () => Promise<Result>; after?: string;
@@ -67,15 +72,15 @@ export function ConfirmButton({ label, question, confirm, action, after }: {
     <div className="space-y-3">
       <p>{question}</p>
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button" className="btn btn-danger" disabled={pending} autoFocus
+        <Submit
+          type="button" className="btn btn-delete" pending={pending} busy="Removing"
           onClick={async () => {
             if (!(await save(action))) return;
             setAsking(false);
             if (after) router.push(after);
           }}
-        >{confirm}</button>
-        <button type="button" className="btn" onClick={() => setAsking(false)}>Keep it</button>
+        >{confirm}</Submit>
+        <button type="button" className="btn" autoFocus disabled={pending} onClick={() => setAsking(false)}>Keep it</button>
       </div>
       <ErrorNote>{problem?.error}</ErrorNote>
     </div>

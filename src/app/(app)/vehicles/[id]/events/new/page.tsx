@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackLink } from "@/components/chrome";
 import { EventForm } from "@/components/event-form";
 import { formCategories, formUnits } from "@/lib/event-form-props";
 import { readings } from "@/lib/metrics";
@@ -17,7 +18,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const last = readings({ ...vehicle, events: eventsFor(user.id, vehicle.id).map((e) => ({ ...e, items: [] })) }).at(-1)!;
   return (
     <>
-      <p className="font-semibold text-muted">{vehicle.name}</p>
+      <BackLink href={`/vehicles/${vehicle.id}`}>{vehicle.name}</BackLink>
       <h1>{TITLES[type]}</h1>
       <EventForm
         key={type} vehicleId={vehicle.id} eventId={null} units={formUnits(prefs)} categories={categories} lastOdometer={formatDistance(last.odometer, prefs)}

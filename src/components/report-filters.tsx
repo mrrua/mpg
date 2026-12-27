@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useOptimistic, useRef, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useTransition } from "react";
 import { PRESETS, type Filters } from "@/lib/filters";
 import { Check, Field, Select } from "./ui";
 
@@ -12,6 +12,22 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
   // Boxes respond at once, and quick changes build on each other while the page catches up.
   const [picked, setPicked] = useOptimistic({ v: filters.vehicles, c: filters.categories });
   const latest = useRef("");
+  const bar = useRef<HTMLDivElement>(null);
+
+  // The lists close the way any menu does: a click elsewhere, or Escape.
+  useEffect(() => {
+    const open = () => bar.current?.querySelector<HTMLDetailsElement>("details[open]");
+    const away = (e: PointerEvent) => { const d = open(); if (d && !d.contains(e.target as Node)) d.open = false; };
+    const key = (e: KeyboardEvent) => {
+      const d = open();
+      if (e.key !== "Escape" || !d) return;
+      d.open = false;
+      d.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, []);
 
   function apply(patch: Record<string, string | null>) {
     const q = new URLSearchParams(loading ? latest.current : window.location.search);
@@ -27,15 +43,15 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
     apply({ [key]: all.map((o) => o.id).filter((o) => (o === id) !== chosen.includes(o)).join(",") });
 
   const picker = (label: string, key: "v" | "c", all: Option[], chosen: string[]) => (
-    <details className="relative">
-      <summary className="btn w-full list-none justify-between sm:w-auto [&::-webkit-details-marker]:hidden">
+    <details name="report-filter" className={`group sm:relative ${vehicles.length > 1 ? "" : "max-sm:col-span-2"} max-[359px]:col-span-2`}>
+      <summary className="btn w-full list-none justify-between px-3 sm:w-auto [&::-webkit-details-marker]:hidden">
         {label}: {chosen.length === all.length ? "all" : `${chosen.length} of ${all.length}`}
-        <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M2 4l4 4 4-4" /></svg>
+        <svg viewBox="0 0 12 12" className="size-3 flex-none transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 4l4 4 4-4" /></svg>
       </summary>
-      <div className="panel mt-2 p-4 shadow-lg sm:absolute sm:z-10 sm:w-72">
-        <div className="mb-1 flex gap-4">
-          <button type="button" className="link" onClick={() => apply({ [key]: all.map((o) => o.id).join(",") })}>All</button>
-          <button type="button" className="link" onClick={() => apply({ [key]: "" })}>None</button>
+      <div className="panel absolute inset-x-0 z-10 mt-2 max-h-[min(34rem,60vh)] overflow-y-auto overscroll-contain px-4 py-3 shadow-lg sm:right-auto sm:max-h-[min(34rem,70vh)] sm:w-72">
+        <div className="flex gap-5">
+          <button type="button" className="link min-h-11" onClick={() => apply({ [key]: all.map((o) => o.id).join(",") })}>All</button>
+          <button type="button" className="link min-h-11" onClick={() => apply({ [key]: "" })}>None</button>
         </div>
         {all.map((o) => <Check key={o.id} label={o.name} checked={chosen.includes(o.id)} onChange={() => toggle(key, all, chosen, o.id)} />)}
       </div>
@@ -44,12 +60,12 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
 
   return (
     <>
-      <div className="mb-6 grid gap-3 sm:flex sm:flex-wrap sm:items-end">
-        <Select label="Dates" value={filters.preset} onChange={(e) => apply({ range: e.target.value, from: null, to: null })}>
+      <div ref={bar} className="relative mb-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
+        <div className="max-sm:col-span-2"><Select label="Dates" value={filters.preset} onChange={(e) => apply({ range: e.target.value, from: null, to: null })}>
           {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-        </Select>
+        </Select></div>
         {filters.preset === "custom" && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 max-sm:col-span-2">
             <Field label="From" type="date" defaultValue={filters.range.from ?? ""} onBlur={(e) => apply({ from: e.target.value || null })} />
             <Field label="To" type="date" defaultValue={filters.range.to ?? ""} onBlur={(e) => apply({ to: e.target.value || null })} />
           </div>

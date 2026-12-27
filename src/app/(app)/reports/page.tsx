@@ -82,6 +82,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const costSeries = vehicleSeries((r) => running.get(r.v.id)!.some((x) => x !== null));
   const fuelSeries = vehicleSeries((r) => r.segments.length > 0);
   const chart = { currency: prefs.currency };
+  // With nothing chosen there's nothing to add up, so say that instead of showing zero.
+  const pick = !chosen.length ? "Choose at least one vehicle" : !included.size ? "Choose at least one cost" : null;
 
   return (
     <>
@@ -90,10 +92,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <a className="btn" href={`/api/export?${query}`} download>Export CSV</a>
       </div>
       <ReportFilters filters={filters} vehicles={garage.map((v) => ({ id: v.id, name: v.name }))} categories={cats.map((c) => ({ id: c.id, name: c.name }))}>
-        <dl className="panel mb-4 grid grid-cols-2 gap-x-4 gap-y-5 p-5 md:grid-cols-[2fr_1fr_1fr_1fr] md:items-end">
-          <div className="max-md:col-span-2">
+        <dl className="panel mb-4 flex flex-wrap gap-x-8 gap-y-5 p-5 md:grid md:grid-cols-[2fr_1fr_1fr_1fr] md:items-end">
+          <div className="max-md:w-full">
             <dt className="text-muted">Cost per {word}</dt>
-            <dd className={distance > 0 ? "text-5xl leading-none font-extrabold tracking-tight" : "text-xl font-bold"} data-testid="report-cost">{perUnit(cost, distance) ?? "Not enough data"}</dd>
+            <dd className={!pick && distance > 0 ? "mt-2 text-5xl leading-none font-extrabold tracking-tight" : "text-xl font-bold"} data-testid="report-cost">{pick ?? perUnit(cost, distance) ?? "Not enough data"}</dd>
           </div>
           <Stat label="Driven" value={formatDistance(distance, prefs)} />
           <Stat label="Spent" value={formatMoney(cost, prefs, { whole: true })} />
@@ -102,13 +104,13 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title={`Running cost per ${word}`} note="All chosen costs so far, divided by distance so far, at the end of each month.">
-            {costSeries.length ? <TrendChart {...chart} rows={costRows} series={costSeries} kind="unitPrice" x="month" /> : <Empty>Needs at least two odometer readings in these dates.</Empty>}
+            {!pick && costSeries.length ? <TrendChart {...chart} rows={costRows} series={costSeries} kind="unitPrice" x="month" /> : <Empty>{pick ?? "Needs at least two odometer readings in these dates"}.</Empty>}
           </Panel>
           <Panel title="Fuel economy" note={`${efficiencyLabel(prefs)} between full tanks.`}>
-            {fuelSeries.length ? <TrendChart {...chart} rows={fuelRows} series={fuelSeries} kind="number" x="day" /> : <Empty>Needs two full tanks in a row.</Empty>}
+            {fuelSeries.length ? <TrendChart {...chart} rows={fuelRows} series={fuelSeries} kind="number" x="day" /> : <Empty>{chosen.length ? "Needs two full tanks in a row" : pick}.</Empty>}
           </Panel>
           <Panel title="Spending by month">
-            {spendSeries.length ? <StackChart {...chart} rows={monthRows} series={spendSeries} kind="money" x="month" /> : <Empty>No chosen costs in these dates.</Empty>}
+            {spendSeries.length ? <StackChart {...chart} rows={monthRows} series={spendSeries} kind="money" x="month" /> : <Empty>{pick ?? "No chosen costs in these dates"}.</Empty>}
           </Panel>
           <Panel title="Spending by category">
             {byCategory.length ? (
@@ -120,21 +122,35 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                   </li>
                 ))}
               </ul>
-            ) : <Empty>No chosen costs in these dates.</Empty>}
+            ) : <Empty>{pick ?? "No chosen costs in these dates"}.</Empty>}
           </Panel>
         </div>
 
         {drawn.length < rows.length && <p className="mt-4 text-muted">The two line charts show your first eight vehicles. The table covers all of them.</p>}
 
-        <section className="panel mt-4 overflow-x-auto p-5">
+        {rows.length > 0 && <section className="panel mt-4 p-5">
           <h2 className="mb-2">By vehicle</h2>
-          <table className="table">
+          {/* Five columns don't fit a phone, so each vehicle gets a short list there. */}
+          <ul className="divide-y divide-line sm:hidden">
+            {rows.map((r) => (
+              <li key={r.v.id} className="py-4 last:pb-0">
+                <Link className="link link-tap" href={`/vehicles/${r.v.id}`}>{r.v.name}</Link>
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <Stat label={`Cost per ${word}`} value={(!pick && perUnit(r.cost, r.distance)) || "–"} />
+                  <Stat label="Fuel economy" value={r.fuel ? formatEfficiency(r.fuel.distance, r.fuel.volume, prefs) : "–"} />
+                  <Stat label="Driven" value={formatDistance(r.distance, prefs)} />
+                  <Stat label="Spent" value={formatMoney(r.cost, prefs)} />
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <table className="table table-flush max-sm:hidden">
             <thead><tr><th>Vehicle</th><th className="r">Cost per {word}</th><th className="r">Fuel economy</th><th className="r">Driven</th><th className="r">Spent</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.v.id}>
-                  <td><Link className="link" href={`/vehicles/${r.v.id}`}>{r.v.name}</Link></td>
-                  <td className="r font-bold">{perUnit(r.cost, r.distance) ?? "–"}</td>
+                  <td><Link className="link link-tap" href={`/vehicles/${r.v.id}`}>{r.v.name}</Link></td>
+                  <td className="r font-bold">{(!pick && perUnit(r.cost, r.distance)) || "–"}</td>
                   <td className="r">{r.fuel ? formatEfficiency(r.fuel.distance, r.fuel.volume, prefs) : "–"}</td>
                   <td className="r">{formatDistance(r.distance, prefs)}</td>
                   <td className="r">{formatMoney(r.cost, prefs)}</td>
@@ -142,7 +158,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               ))}
             </tbody>
           </table>
-        </section>
+        </section>}
       </ReportFilters>
     </>
   );
@@ -155,11 +171,11 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
   return (
     <section className="panel min-w-0 p-5">
       <h2>{title}</h2>
-      <p className="mb-4 text-sm text-muted">{note}</p>
+      {note ? <p className="mb-4 text-sm text-muted">{note}</p> : <div className="mb-4" />}
       {children}
     </section>
   );
 }
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="py-8 text-muted">{children}</p>;
+  return <p className="py-6 text-muted">{children}</p>;
 }

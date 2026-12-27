@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ArchiveButton } from "@/components/archive-button";
+import { BackLink } from "@/components/chrome";
 import { ConfirmButton } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
 import { deleteVehicle } from "@/lib/actions";
@@ -12,7 +13,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { vehicle: v, prefs } = await vehiclePage(params);
   return (
     <>
-      <h1>Edit {v.name}</h1>
+      <BackLink href={`/vehicles/${v.id}`}>{v.name}</BackLink>
+      <h1>Edit vehicle</h1>
       <VehicleForm
         id={v.id} unit={prefs.distanceUnit}
         initial={{

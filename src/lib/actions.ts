@@ -114,7 +114,7 @@ export async function saveEvent(vehicleId: string, eventId: string | null, input
       const clash = odometerConflict(list, e.date, odometer);
       if (clash) {
         warning = true;
-        throw new UserError(`This reading doesn't fit with ${formatDistance(clash.odometer, prefs)} on ${formatDate(clash.date)}. Check the odometer and date.`);
+        throw new UserError(`This reading doesn’t fit with ${formatDistance(clash.odometer, prefs)} on ${formatDate(clash.date)}. Check the odometer and date.`);
       }
     }
 

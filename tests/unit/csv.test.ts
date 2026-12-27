@@ -47,7 +47,7 @@ test("other rows", () => {
 test("rows that can't be used say why", () => {
   const err = (raw: object) => { const r = parseRow(raw, o, cats); return r.ok ? null : r.error; };
   expect(err({ cost: "5" })).toBe("No date");
-  expect(err({ date: "13/40/2026", cost: "5" })).toMatch(/Can't read the date/);
+  expect(err({ date: "13/40/2026", cost: "5" })).toMatch(/Can’t read the date/);
   expect(err({ date: "1/5/2026" })).toBe("No cost");
   expect(err({ date: "1/5/2026", volume: "10", cost: "30" })).toMatch(/odometer/);
   expect(err({ date: "1/5/2026", cost: "-3" })).toMatch(/negative/);

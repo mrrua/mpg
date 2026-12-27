@@ -1,0 +1,59 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Everyday car owners with one to a few cars who want to know what those cars cost. They mostly log on a phone at the pump, and look at history and reports later, on a phone or a computer.
+
+## Product Purpose
+
+People log fill-ups, service and other car costs. mpg turns them into fuel economy and cost per mile for each car over time. It succeeds when logging is quick enough to keep up, so the numbers can be trusted.
+
+## Positioning
+
+Known for fast, simple logging: few fields and a quick entry at the pump. On a fill-up, any two of amount, price and total give the third. People also choose which costs count toward cost per mile.
+
+## Operating Context
+
+- Fill-ups are logged at the pump, often one-handed.
+- Service and other costs are often logged later, from a receipt.
+- Some people arrive with a spreadsheet of older records and import it as CSV.
+
+## Capabilities and Constraints
+
+- Accounts with email confirmation and password reset. Sign-up is open.
+- A garage of vehicles. Each has fill-ups, service visits with several lines, and other costs.
+- Reports on cost per mile, fuel economy and spending, filtered by date, vehicle and cost category. Filters live in the URL.
+- CSV import with column matching, a preview and undo. CSV export.
+- Miles or kilometers, US gallons, UK gallons or liters, and a choice of currency without conversion.
+- An installable web app that needs a connection to save. A failed save keeps what was typed.
+- Purchase and sale are left out of cost per mile until turned on.
+- Fuel economy needs two full tanks. Too little data is stated as such, never shown as zero.
+- One owner per vehicle for now. Gas and diesel only.
+- Planned for later: reminders, shared cars, electric charging, offline entry, receipt photos.
+- Next.js, Tailwind and SQLite, in one container on Caravela.
+
+## Brand Commitments
+
+- The name is **mpg**, in lowercase.
+- Wording is plain and short: everyday language, no marketing talk.
+- The current highway-sign look (green sign, Overpass lettering, app icon) is not a commitment. The owner is open to changing it.
+
+## Evidence on Hand
+
+- The running app: https://mpg.usecaravela.app
+- The figures on the home page are made up and labelled as examples.
+- There are no testimonials, user counts, press or pricing. Don't invent any.
+
+## Product Principles
+
+1. Logging a fill-up comes first. Anything that slows it down needs a strong reason.
+2. Ask for little, and work out the rest.
+3. Never show a number the data can't support.
+4. The person decides what counts as a cost.
+5. Records are easy to bring in, correct and take out.

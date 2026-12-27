@@ -2,6 +2,16 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.2.1 (2026-12-27)
+
+- Reports ask you to choose a cost or vehicle when none is picked, instead of showing $0.000
+- On phones, report filters take less room and the vehicle comparison no longer scrolls sideways
+- Forms fit very narrow phones, and small links are easier to tap
+- Back links inside the garage, and a clearer mark on the current tab
+- Buttons and links show when they're working
+- Deleting starts on "Keep it", so a stray Enter doesn't delete anything
+- "Try again" on the error page loads the page again
+
 ## 0.2.0 (2026-12-27)
 
 - A home page that shows what mpg does, with a cost per mile example you can try

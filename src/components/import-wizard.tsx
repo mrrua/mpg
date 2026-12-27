@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { importCsv } from "@/lib/actions";
 import { duplicateKey, FIELDS, guessColumns, guessDateFormat, parseRow, type CategoryRef, type FieldKey, type ParseOptions, type RawRow } from "@/lib/csv";
 import { DISTANCE_LABEL, formatDate, formatDistance, formatMoney, formatVolume, VOLUME_LABEL, type Prefs } from "@/lib/units";
-import { Check, ErrorNote, Select, useSave } from "./ui";
+import { Check, ErrorNote, Select, Submit, useSave } from "./ui";
 
 type File_ = { name: string; headers: string[]; rows: Record<string, string>[] };
 const PREVIEW = 50;
@@ -89,7 +89,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
           <section>
             <h2>Match your columns</h2>
             <p className="mb-4 text-muted">We guessed from the column names. Rows with a fuel amount become fill-ups. The rest become service or other costs.</p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 items-end lg:grid-cols-4">
               {FIELDS.map((f) => (
                 <Select key={f.key} label={f.label} value={columns[f.key] ?? ""} onChange={(e) => setColumns({ ...columns, [f.key]: e.target.value || undefined })}>
                   <option value="">Not in my file</option>
@@ -101,7 +101,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
 
           <section>
             <h2 className="mb-4">How the file is written</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 items-end lg:grid-cols-5">
               <Select label="Dates" {...pick("dateFormat")}>
                 <option value="mdy">Month/day/year</option><option value="dmy">Day/month/year</option><option value="ymd">Year-month-day</option>
               </Select>
@@ -145,13 +145,13 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
               {errors > 0 && <Check label={`Leave out the ${errors} with problems`} checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} />}
             </div>
             <ErrorNote>{problem?.error}</ErrorNote>
-            <button
-              className="btn btn-main mt-3" disabled={pending || !ready || (errors > 0 && !skipErrors)}
+            <Submit
+              className="btn btn-main mt-3" pending={pending} busy="Importing" disabled={!ready || (errors > 0 && !skipErrors)}
               onClick={async () => {
                 const r = await save(() => importCsv(vehicleId, { fileName: file.name.slice(0, 200), options, rows: raw, skipErrors, skipDuplicates }));
                 if (r) setDone(r.count);
               }}
-            >{pending ? "Importing" : `Import ${ready} ${ready === 1 ? "entry" : "entries"}`}</button>
+            >{`Import ${ready} ${ready === 1 ? "entry" : "entries"}`}</Submit>
             {errors > 0 && !skipErrors && <p className="mt-2 text-sm text-muted">Fix the problem rows in your file and choose it again, or leave them out.</p>}
           </section>
         </>

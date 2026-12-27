@@ -87,7 +87,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByLabel("Total").fill("30");
     await expect(page.getByLabel("Price/gal")).toHaveValue("3.000");
     await page.getByRole("button", { name: "Save fill-up" }).click();
-    await expect(page.getByText(/doesn't fit with 51,000 mi/)).toBeVisible();
+    await expect(page.getByText(/doesn’t fit with 51,000 mi/)).toBeVisible();
     await page.getByRole("link", { name: "Cancel" }).click();
   });
 
