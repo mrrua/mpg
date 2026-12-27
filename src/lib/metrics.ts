@@ -1,0 +1,169 @@
+/** All calculations, as pure functions over stored units (metres, millilitres, money thousandths). */
+
+export type MetricItem = { categoryId: string; cost: number; credit: boolean };
+export type MetricEvent = {
+  id: string;
+  date: string;
+  odometer: number | null;
+  fuel: { volume: number; fullTank: boolean; missedPrevious: boolean } | null;
+  items: MetricItem[];
+};
+export type MetricVehicle = { startDate: string; startOdometer: number; events: MetricEvent[] };
+/** Inclusive on both ends. Null means no limit. */
+export type Range = { from: string | null; to: string | null };
+
+export type Reading = { date: string; odometer: number };
+export type FuelSegment = { date: string; eventId: string; distance: number; volume: number };
+
+const DAY = 86_400_000;
+const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY;
+export const addDays = (iso: string, n: number) =>
+  new Date((dayNumber(iso) + n) * DAY).toISOString().slice(0, 10);
+
+const inRange = (date: string, r: Range) => (!r.from || date >= r.from) && (!r.to || date <= r.to);
+
+/** Odometer readings in order. A reading below an earlier one can't be right, so it is left out. */
+export function readings(v: MetricVehicle): Reading[] {
+  const all = [
+    { date: v.startDate, odometer: v.startOdometer },
+    ...v.events.flatMap((e) => (e.odometer === null ? [] : [{ date: e.date, odometer: e.odometer }])),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
+  const out: Reading[] = [];
+  for (const r of all) if (!out.length || r.odometer >= out[out.length - 1].odometer) out.push(r);
+  return out;
+}
+
+/** Odometer at the start of a day, estimated between the readings on either side. */
+export function odometerAt(list: Reading[], date: string): number {
+  const i = list.findIndex((r) => r.date >= date);
+  if (i === -1) return list[list.length - 1].odometer;
+  if (i === 0 || list[i].date === date) return list[i].odometer;
+  const a = list[i - 1];
+  const b = list[i];
+  const share = (dayNumber(date) - dayNumber(a.date)) / (dayNumber(b.date) - dayNumber(a.date));
+  return a.odometer + (b.odometer - a.odometer) * share;
+}
+
+export function distanceIn(v: MetricVehicle, range: Range, list = readings(v)): number {
+  const from = range.from ? odometerAt(list, range.from) : list[0].odometer;
+  const to = range.to ? odometerAt(list, addDays(range.to, 1)) : list[list.length - 1].odometer;
+  return Math.max(0, to - from);
+}
+
+export type CategoryFilter = ReadonlySet<string>;
+
+export function costIn(v: MetricVehicle, range: Range, included: CategoryFilter): number {
+  let total = 0;
+  for (const e of v.events) {
+    if (!inRange(e.date, range)) continue;
+    for (const i of e.items) if (included.has(i.categoryId)) total += i.credit ? -i.cost : i.cost;
+  }
+  return total;
+}
+
+/** Money thousandths per metre, or null when no distance was driven. */
+export function costPerMetre(v: MetricVehicle, range: Range, included: CategoryFilter): number | null {
+  const distance = distanceIn(v, range);
+  return distance > 0 ? costIn(v, range, included) / distance : null;
+}
+
+/** Fuel use from one full tank to the next. Partial fills add up; a missed fill-up restarts the count. */
+export function fuelSegments(v: MetricVehicle): FuelSegment[] {
+  const fills = v.events
+    .filter((e) => e.fuel && e.odometer !== null)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.odometer! - b.odometer!);
+  const out: FuelSegment[] = [];
+  let anchor: number | null = null;
+  let volume = 0;
+  for (const e of fills) {
+    const fuel = e.fuel!;
+    if (fuel.missedPrevious) anchor = null;
+    volume += fuel.volume;
+    if (!fuel.fullTank) continue;
+    if (anchor !== null && e.odometer! > anchor) {
+      out.push({ date: e.date, eventId: e.id, distance: e.odometer! - anchor, volume });
+    }
+    anchor = e.odometer!;
+    volume = 0;
+  }
+  return out;
+}
+
+export function fuelUse(segments: FuelSegment[], range: Range): { distance: number; volume: number } | null {
+  let distance = 0;
+  let volume = 0;
+  for (const s of segments) {
+    if (!inRange(s.date, range)) continue;
+    distance += s.distance;
+    volume += s.volume;
+  }
+  return volume > 0 ? { distance, volume } : null;
+}
+
+export function spendByCategory(vs: MetricVehicle[], range: Range, included: CategoryFilter): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const v of vs)
+    for (const e of v.events) {
+      if (!inRange(e.date, range)) continue;
+      for (const i of e.items)
+        if (included.has(i.categoryId)) out.set(i.categoryId, (out.get(i.categoryId) ?? 0) + (i.credit ? -i.cost : i.cost));
+    }
+  return out;
+}
+
+export const monthOf = (iso: string) => iso.slice(0, 7);
+const monthEnd = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+
+/** Every month touched by the data inside the range, with no gaps. */
+export function monthsIn(vs: MetricVehicle[], range: Range): string[] {
+  const dates = vs.flatMap((v) => [v.startDate, ...v.events.map((e) => e.date)]).filter((d) => inRange(d, range));
+  if (!dates.length) return [];
+  dates.sort();
+  const out: string[] = [];
+  let [y, m] = dates[0].split("-").map(Number);
+  const last = monthOf(dates[dates.length - 1]);
+  for (;;) {
+    const month = `${y}-${String(m).padStart(2, "0")}`;
+    if (month > last) return out;
+    out.push(month);
+    if (++m > 12) { m = 1; y++; }
+  }
+}
+
+/** Cost per metre from the start of the range up to the end of each month. */
+export function runningCostPerMetre(
+  v: MetricVehicle, range: Range, included: CategoryFilter, months: string[],
+): (number | null)[] {
+  const list = readings(v);
+  const first = monthOf(list[0].date);
+  const last = monthOf([list[list.length - 1].date, ...v.events.map((e) => e.date)].sort().at(-1)!);
+  return months.map((month) => {
+    if (month < first || month > last) return null;
+    const end = monthEnd(month);
+    const slice = { from: range.from, to: range.to && range.to < end ? range.to : end };
+    const distance = distanceIn(v, slice, list);
+    return distance > 0 ? costIn(v, slice, included) / distance : null;
+  });
+}
+
+export function spendByMonth(vs: MetricVehicle[], range: Range, included: CategoryFilter, months: string[]) {
+  return months.map((month) =>
+    spendByCategory(
+      vs,
+      {
+        from: range.from && range.from > `${month}-01` ? range.from : `${month}-01`,
+        to: range.to && range.to < monthEnd(month) ? range.to : monthEnd(month),
+      },
+      included,
+    ),
+  );
+}
+
+/** The nearest readings a new one contradicts: lower than an earlier date, or higher than a later one. */
+export function odometerConflict(list: Reading[], date: string, odometer: number): Reading | null {
+  const before = list.filter((r) => r.date < date && r.odometer > odometer).at(-1);
+  return before ?? list.find((r) => r.date > date && r.odometer < odometer) ?? null;
+}

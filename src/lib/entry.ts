@@ -1,0 +1,12 @@
+/** Reads a number typed into a form.
+ * "thousands": a comma before three digits groups thousands, as in 45,231.
+ * "decimal": a lone comma is a decimal point, as in 3,459 per liter. */
+export function parseEntry(text: string, comma: "thousands" | "decimal"): number | null {
+  let s = text.replace(/[\s$€£¥]/g, "");
+  if (s.includes(",")) {
+    if (s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+    else if (comma === "thousands" && /^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, "");
+    else s = s.replace(",", ".");
+  }
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+}

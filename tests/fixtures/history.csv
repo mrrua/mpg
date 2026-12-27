@@ -1,0 +1,5 @@
+Date,Mileage,Gallons,Price/Gal,Total Cost,Type,Station,Notes
+1/15/2025,"49,000",10,3.00,$30.00,,Shell,
+1/29/2025,"49,300",10,3.10,$31.00,,Shell,Road trip
+2/10/2025,"49,500",,,$75.00,Oil change,Quick Lube,
+13/45/2025,"49,600",10,3.00,$30.00,,,Bad date

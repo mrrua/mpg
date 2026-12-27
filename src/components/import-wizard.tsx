@@ -1,0 +1,161 @@
+"use client";
+import Link from "next/link";
+import Papa from "papaparse";
+import { useId, useMemo, useState } from "react";
+import { importCsv } from "@/lib/actions";
+import { duplicateKey, FIELDS, guessColumns, guessDateFormat, parseRow, type CategoryRef, type FieldKey, type ParseOptions, type RawRow } from "@/lib/csv";
+import { DISTANCE_LABEL, formatDate, formatDistance, formatMoney, formatVolume, VOLUME_LABEL, type Prefs } from "@/lib/units";
+import { Check, ErrorNote, Select, useSave } from "./ui";
+
+type File_ = { name: string; headers: string[]; rows: Record<string, string>[] };
+const PREVIEW = 50;
+
+export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehicleId: string; prefs: Prefs; categories: CategoryRef[]; existing: string[] }) {
+  const inputId = useId();
+  const [file, setFile] = useState<File_ | null>(null);
+  const [fileError, setFileError] = useState("");
+  const [columns, setColumns] = useState<Partial<Record<FieldKey, string>>>({});
+  const [options, setOptions] = useState<ParseOptions>({ dateFormat: "mdy", decimal: ".", distanceUnit: prefs.distanceUnit, volumeUnit: prefs.volumeUnit, fallbackCategory: "maintenance" });
+  const [skipErrors, setSkipErrors] = useState(false);
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [done, setDone] = useState<number | null>(null);
+  const { pending, problem, save } = useSave();
+
+  function open(f: File | undefined) {
+    if (!f) return;
+    setFileError("");
+    setFile(null);
+    setDone(null);
+    if (/\.(xlsx?|numbers|ods)$/i.test(f.name)) return setFileError("That’s a spreadsheet file. Open it, save or export it as CSV, then choose the CSV.");
+    if (f.size > 3_000_000) return setFileError("That file is over 3 MB. Split it into smaller files.");
+    Papa.parse<Record<string, string>>(f, {
+      header: true,
+      skipEmptyLines: "greedy",
+      complete: ({ data, meta }) => {
+        const headers = (meta.fields ?? []).filter((h) => h.trim());
+        if (!headers.length || !data.length) return setFileError("No rows found. The first line should be column names, with records below it.");
+        const guess = guessColumns(headers);
+        setColumns(guess);
+        if (guess.date) setOptions((o) => ({ ...o, dateFormat: guessDateFormat(data.map((r) => r[guess.date!] ?? "").filter(Boolean)) }));
+        setFile({ name: f.name, headers, rows: data });
+      },
+      error: () => setFileError("That file couldn’t be read. Export it as CSV again and retry."),
+    });
+  }
+
+  const raw: RawRow[] = useMemo(
+    () => (file?.rows ?? []).map((r) => Object.fromEntries(FIELDS.flatMap((f) => (columns[f.key] ? [[f.key, r[columns[f.key]!] ?? ""]] : [])))),
+    [file, columns],
+  );
+  const results = useMemo(() => {
+    const known = new Set(existing);
+    return raw.map((r) => {
+      const p = parseRow(r, options, categories);
+      return { p, duplicate: p.ok && known.has(duplicateKey(p.row)) };
+    });
+  }, [raw, options, categories, existing]);
+
+  const errors = results.filter((r) => !r.p.ok).length;
+  const duplicates = results.filter((r) => r.duplicate).length;
+  const ready = results.length - errors - (skipDuplicates ? duplicates : 0);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const pick = <K extends keyof ParseOptions>(k: K) => ({ value: options[k], onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setOptions({ ...options, [k]: e.target.value as ParseOptions[K] }) });
+
+  if (done !== null) return (
+    <div className="panel mt-6 max-w-lg space-y-4 p-5" role="status">
+      <h2>Imported {done} {done === 1 ? "entry" : "entries"}</h2>
+      <p>If something looks wrong, you can undo the whole import from this page.</p>
+      <div className="flex flex-wrap gap-3">
+        <Link className="btn btn-main" href={`/vehicles/${vehicleId}`}>See the history</Link>
+        <button className="btn" onClick={() => { setDone(null); setFile(null); }}>Import another file</button>
+      </div>
+    </div>
+  );
+
+  // Problems first, since those are the rows that need a decision.
+  const order = results.map((r, i) => ({ ...r, i })).sort((a, b) => Number(a.p.ok) - Number(b.p.ok) || Number(b.duplicate) - Number(a.duplicate) || a.i - b.i);
+
+  return (
+    <div className="mt-6 space-y-8">
+      <div className="max-w-lg">
+        <label className="label" htmlFor={inputId}>CSV file</label>
+        <input id={inputId} className="input" type="file" accept=".csv,text/csv,text/plain" onChange={(e) => open(e.target.files?.[0])} />
+        <p className="mt-1 text-sm text-muted">From Excel, Numbers or Google Sheets, export or download as CSV first.</p>
+        <ErrorNote>{fileError}</ErrorNote>
+      </div>
+
+      {file && (
+        <>
+          <section>
+            <h2>Match your columns</h2>
+            <p className="mb-4 text-muted">We guessed from the column names. Rows with a fuel amount become fill-ups. The rest become service or other costs.</p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {FIELDS.map((f) => (
+                <Select key={f.key} label={f.label} value={columns[f.key] ?? ""} onChange={(e) => setColumns({ ...columns, [f.key]: e.target.value || undefined })}>
+                  <option value="">Not in my file</option>
+                  {file.headers.map((h) => <option key={h}>{h}</option>)}
+                </Select>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="mb-4">How the file is written</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <Select label="Dates" {...pick("dateFormat")}>
+                <option value="mdy">Month/day/year</option><option value="dmy">Day/month/year</option><option value="ymd">Year-month-day</option>
+              </Select>
+              <Select label="Numbers" {...pick("decimal")}><option value=".">1,234.56</option><option value=",">1.234,56</option></Select>
+              <Select label="Distance" {...pick("distanceUnit")}>{Object.entries(DISTANCE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+              <Select label="Fuel" {...pick("volumeUnit")}>{Object.entries(VOLUME_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+              <Select label="If the category is unknown" {...pick("fallbackCategory")}>{categories.filter((c) => c.id !== "fuel").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+            </div>
+          </section>
+
+          <section>
+            <h2>Check before importing</h2>
+            <p className="mb-3" role="status">
+              {results.length} rows: <strong>{ready} ready</strong>, {errors} with problems, {duplicates} already logged.
+            </p>
+            <div className="panel overflow-x-auto">
+              <table className="table">
+                <thead><tr><th className="r">Row</th><th>Date</th><th>Entry</th><th className="r">Odometer</th><th className="r">Fuel</th><th className="r">Cost</th></tr></thead>
+                <tbody>
+                  {order.slice(0, PREVIEW).map(({ p, duplicate, i }) => (
+                    <tr key={i} className={duplicate && skipDuplicates ? "text-muted" : ""}>
+                      <td className="r">{i + 2}</td>
+                      {p.ok ? (
+                        <>
+                          <td className="whitespace-nowrap">{formatDate(p.row.date)}</td>
+                          <td>{names.get(p.row.categoryId)}{p.row.description && `: ${p.row.description}`}{duplicate && <strong> (already logged)</strong>}</td>
+                          <td className="r">{p.row.odometer === null ? "–" : formatDistance(p.row.odometer, prefs)}</td>
+                          <td className="r">{p.row.volume === null ? "–" : formatVolume(p.row.volume, prefs)}</td>
+                          <td className="r">{formatMoney(p.row.cost, prefs)}</td>
+                        </>
+                      ) : <td colSpan={5} className="note-error">{p.error}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {results.length > PREVIEW && <p className="mt-2 text-sm text-muted">Showing {PREVIEW} of {results.length} rows, problems first.</p>}
+
+            <div className="mt-4">
+              {duplicates > 0 && <Check label={`Skip the ${duplicates} already logged`} checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />}
+              {errors > 0 && <Check label={`Leave out the ${errors} with problems`} checked={skipErrors} onChange={(e) => setSkipErrors(e.target.checked)} />}
+            </div>
+            <ErrorNote>{problem?.error}</ErrorNote>
+            <button
+              className="btn btn-main mt-3" disabled={pending || !ready || (errors > 0 && !skipErrors)}
+              onClick={async () => {
+                const r = await save(() => importCsv(vehicleId, { fileName: file.name.slice(0, 200), options, rows: raw, skipErrors, skipDuplicates }));
+                if (r) setDone(r.count);
+              }}
+            >{pending ? "Importing" : `Import ${ready} ${ready === 1 ? "entry" : "entries"}`}</button>
+            {errors > 0 && !skipErrors && <p className="mt-2 text-sm text-muted">Fix the problem rows in your file and choose it again, or leave them out.</p>}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

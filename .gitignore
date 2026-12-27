@@ -1,0 +1,16 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+*.csv
+!tests/fixtures/*.csv
+test-results/
+playwright-report/
+.DS_Store
+.claude/settings.local.json

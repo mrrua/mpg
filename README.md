@@ -1,0 +1,63 @@
+# mpg
+
+Track fill-ups, service and other car costs, and see what each mile costs. Works in any browser and can be added to a phone's home screen.
+
+- **Garage:** as many vehicles as you like, each with its own history
+- **Entries:** fill-ups, service visits with several lines, and other costs such as insurance
+- **Reports:** cost per mile, fuel economy and spending, filtered by date, vehicle and cost category
+- **CSV:** import with column matching, a preview and undo; export whatever the filters show
+- **Units:** miles or kilometers, US gallons, UK gallons or liters, and a choice of currency
+
+## Run it locally
+
+Needs Node 22 or later.
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. With no mail server set, confirmation and reset links print in the terminal. Data goes in `data/mpg.db`.
+
+## Tests
+
+```bash
+npm test             # calculations, CSV reading and access rules
+npm run test:e2e     # the whole app in Chrome, at desktop and phone sizes
+npm run typecheck
+```
+
+## Deploy on Caravela
+
+1. Create an app from this repository. The `Dockerfile` is used as is.
+2. Under **Env**, set the values below.
+3. Under **Settings → Advanced**, check the port is `3000` and set the page Caravela checks to `/api/health`.
+4. Deploy. The database is created and updated on each start.
+
+| Variable | Value |
+|---|---|
+| `BETTER_AUTH_SECRET` | A long random value: `openssl rand -base64 32`. Changing it logs everyone out. |
+| `BETTER_AUTH_URL` | The app's full address, such as `https://mpg.example.com`, with no trailing slash |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Your mail server. Port 465 uses TLS from the start; others upgrade to it. |
+| `MAIL_FROM` | The sender, such as `mpg <no-reply@example.com>` |
+| `TRUSTED_PROXIES` | Only if a CDN such as Cloudflare is in front. See `.env.example`. |
+
+Without a working mail server nobody can confirm an account, so set it before inviting people.
+
+Everything that matters is in `/app/data/mpg.db`, which Caravela keeps across deploys and includes in its nightly backups.
+
+## How the numbers work
+
+- **Cost per mile** is the chosen costs in a date range divided by the distance driven in it. Readings at the edges of the range are estimated between the nearest entries. Purchase and sale are off until you turn them on in Reports.
+- **Fuel economy** runs from one full tank to the next. Partial fills count toward the next full one. Marking a missed fill-up skips that stretch.
+- Distances are stored in metres, fuel in millilitres and money in thousandths, so switching units never loses anything.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/lib/metrics.ts` | Every calculation |
+| `src/lib/access.ts` | Who can see which vehicle. Sharing would be added here |
+| `src/lib/store.ts`, `src/lib/actions.ts` | Reading and changing data |
+| `src/lib/csv.ts` | Reading spreadsheet rows |
+| `src/db/schema.ts` | Tables. After a change, run `npm run db:generate` |

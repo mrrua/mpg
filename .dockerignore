@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.env
+.env.*
+data
+logs
+.caravela
+*.csv
+tests
+test-results
+playwright-report

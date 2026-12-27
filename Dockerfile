@@ -1,0 +1,20 @@
+FROM node:22-bookworm-slim AS build
+# Code lives outside Caravela's /app workspace mount. Only data goes in /app/data.
+WORKDIR /opt/mpg
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY next.config.ts tsconfig.json postcss.config.mjs ./
+COPY scripts ./scripts
+COPY drizzle ./drizzle
+COPY public ./public
+COPY src ./src
+# Placeholder values for the build only. Real ones come from Env at run time.
+RUN CARAVELA_DATA=/tmp/build BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime BETTER_AUTH_URL=http://localhost:3000 npm run build \
+  && npm prune --omit=dev
+
+FROM node:22-bookworm-slim
+WORKDIR /opt/mpg
+ENV NODE_ENV=production PORT=3000 CARAVELA_DATA=/app/data
+COPY --from=build /opt/mpg ./
+EXPOSE 3000
+CMD ["node", "scripts/start.mjs"]

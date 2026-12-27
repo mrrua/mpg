@@ -1,0 +1,63 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useOptimistic, useRef, useTransition } from "react";
+import { PRESETS, type Filters } from "@/lib/filters";
+import { Check, Field, Select } from "./ui";
+
+type Option = { id: string; name: string };
+
+export function ReportFilters({ filters, vehicles, categories, children }: { filters: Filters; vehicles: Option[]; categories: Option[]; children: React.ReactNode }) {
+  const router = useRouter();
+  const [loading, start] = useTransition();
+  // Boxes respond at once, and quick changes build on each other while the page catches up.
+  const [picked, setPicked] = useOptimistic({ v: filters.vehicles, c: filters.categories });
+  const latest = useRef("");
+
+  function apply(patch: Record<string, string | null>) {
+    const q = new URLSearchParams(loading ? latest.current : window.location.search);
+    for (const [k, v] of Object.entries(patch)) if (v === null) q.delete(k); else q.set(k, v);
+    latest.current = q.toString();
+    start(() => {
+      const list = (k: "v" | "c") => (typeof patch[k] === "string" ? patch[k].split(",").filter(Boolean) : picked[k]);
+      setPicked({ v: list("v"), c: list("c") });
+      router.replace(`/reports?${q}`, { scroll: false });
+    });
+  }
+  const toggle = (key: "v" | "c", all: Option[], chosen: string[], id: string) =>
+    apply({ [key]: all.map((o) => o.id).filter((o) => (o === id) !== chosen.includes(o)).join(",") });
+
+  const picker = (label: string, key: "v" | "c", all: Option[], chosen: string[]) => (
+    <details className="relative">
+      <summary className="btn w-full list-none justify-between sm:w-auto [&::-webkit-details-marker]:hidden">
+        {label}: {chosen.length === all.length ? "all" : `${chosen.length} of ${all.length}`}
+        <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M2 4l4 4 4-4" /></svg>
+      </summary>
+      <div className="panel mt-2 p-4 shadow-lg sm:absolute sm:z-10 sm:w-72">
+        <div className="mb-1 flex gap-4">
+          <button type="button" className="link" onClick={() => apply({ [key]: all.map((o) => o.id).join(",") })}>All</button>
+          <button type="button" className="link" onClick={() => apply({ [key]: "" })}>None</button>
+        </div>
+        {all.map((o) => <Check key={o.id} label={o.name} checked={chosen.includes(o.id)} onChange={() => toggle(key, all, chosen, o.id)} />)}
+      </div>
+    </details>
+  );
+
+  return (
+    <>
+      <div className="mb-6 grid gap-3 sm:flex sm:flex-wrap sm:items-end">
+        <Select label="Dates" value={filters.preset} onChange={(e) => apply({ range: e.target.value, from: null, to: null })}>
+          {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+        </Select>
+        {filters.preset === "custom" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="From" type="date" defaultValue={filters.range.from ?? ""} onBlur={(e) => apply({ from: e.target.value || null })} />
+            <Field label="To" type="date" defaultValue={filters.range.to ?? ""} onBlur={(e) => apply({ to: e.target.value || null })} />
+          </div>
+        )}
+        {picker("Costs", "c", categories, picked.c)}
+        {vehicles.length > 1 && picker("Vehicles", "v", vehicles, picked.v)}
+      </div>
+      <div className={`transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>{children}</div>
+    </>
+  );
+}

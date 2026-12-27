@@ -1,0 +1,188 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { ErrorNote, Field } from "./ui";
+
+type Reply = { error: { code?: string; status?: number; message?: string } | null };
+
+function useAuthForm() {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function send(work: () => Promise<Reply>) {
+    setPending(true);
+    setError("");
+    try {
+      const { error } = await work();
+      if (!error) return true;
+      setError(
+        error.status === 429 ? "Too many tries. Wait a minute, then try again."
+        : error.code === "EMAIL_NOT_VERIFIED" ? "Confirm your email first. We just sent you a new link."
+        : error.code === "INVALID_EMAIL_OR_PASSWORD" ? "That email and password don’t match."
+        : error.code === "INVALID_TOKEN" ? "That link has expired. Ask for a new one."
+        : error.message || "That didn’t work. Try again.",
+      );
+    } catch {
+      setError("Couldn’t reach the server. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+    return false;
+  }
+  return { pending, error, send };
+}
+
+const values = (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+};
+const newPassword = { type: "password", autoComplete: "new-password", required: true, minLength: 10, maxLength: 128, hint: "At least 10 characters." };
+
+export function LoginForm({ notice }: { notice?: string }) {
+  const { pending, error, send } = useAuthForm();
+  const router = useRouter();
+  return (
+    <form className="space-y-5" onSubmit={async (e) => {
+      const v = values(e);
+      if (await send(() => authClient.signIn.email({ email: v.email, password: v.password, callbackURL: "/login" }))) {
+        router.push("/garage");
+        router.refresh();
+      }
+    }}>
+      <h1>Log in</h1>
+      {notice && <p className="note-warn">{notice}</p>}
+      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+      <ErrorNote>{error}</ErrorNote>
+      <button className="btn btn-main w-full" disabled={pending}>Log in</button>
+      <p className="flex flex-wrap justify-between gap-3">
+        <Link className="link" href="/signup">Create an account</Link>
+        <Link className="link" href="/forgot">Forgot your password?</Link>
+      </p>
+    </form>
+  );
+}
+
+export function SignupForm() {
+  const { pending, error, send } = useAuthForm();
+  const [sentTo, setSentTo] = useState("");
+  if (sentTo) return <Sent title="Check your email">We sent a link to {sentTo}. Open it to confirm your address and get into your garage.</Sent>;
+  return (
+    <form className="space-y-5" onSubmit={async (e) => {
+      const v = values(e);
+      if (await send(() => authClient.signUp.email({ name: v.name, email: v.email, password: v.password, callbackURL: "/login" }))) setSentTo(v.email);
+    }}>
+      <h1>Create an account</h1>
+      <Field label="Name" name="name" autoComplete="name" required maxLength={80} />
+      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      <Field label="Password" name="password" {...newPassword} />
+      <ErrorNote>{error}</ErrorNote>
+      <button className="btn btn-main w-full" disabled={pending}>Create account</button>
+      <p>Already have one? <Link className="link" href="/login">Log in</Link></p>
+    </form>
+  );
+}
+
+export function ForgotForm() {
+  const { pending, error, send } = useAuthForm();
+  const [sentTo, setSentTo] = useState("");
+  if (sentTo) return <Sent title="Check your email">If {sentTo} has an account, a reset link is on its way. It works for 30 minutes.</Sent>;
+  return (
+    <form className="space-y-5" onSubmit={async (e) => {
+      const v = values(e);
+      if (await send(() => authClient.requestPasswordReset({ email: v.email, redirectTo: "/reset" }))) setSentTo(v.email);
+    }}>
+      <h1>Reset your password</h1>
+      <p>Enter your email and we’ll send you a link to choose a new one.</p>
+      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      <ErrorNote>{error}</ErrorNote>
+      <button className="btn btn-main w-full" disabled={pending}>Send reset link</button>
+      <p><Link className="link" href="/login">Back to log in</Link></p>
+    </form>
+  );
+}
+
+export function ResetForm({ token }: { token: string }) {
+  const { pending, error, send } = useAuthForm();
+  const [done, setDone] = useState(false);
+  if (done) return (
+    <div className="space-y-5">
+      <h1>Password changed</h1>
+      <p>You’ve been logged out everywhere. Log in with the new password.</p>
+      <Link className="btn btn-main w-full" href="/login">Log in</Link>
+    </div>
+  );
+  return (
+    <form className="space-y-5" onSubmit={async (e) => {
+      const v = values(e);
+      if (await send(() => authClient.resetPassword({ newPassword: v.password, token }))) setDone(true);
+    }}>
+      <h1>Choose a new password</h1>
+      <Field label="New password" name="password" {...newPassword} />
+      <ErrorNote>{error}</ErrorNote>
+      <button className="btn btn-main w-full" disabled={pending}>Change password</button>
+    </form>
+  );
+}
+
+function Sent({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-5">
+      <h1>{title}</h1>
+      <p>{children}</p>
+      <p>Nothing there after a few minutes? Look in spam, then try again.</p>
+      <p><Link className="link" href="/login">Back to log in</Link></p>
+    </div>
+  );
+}
+
+export function PasswordForm() {
+  const { pending, error, send } = useAuthForm();
+  const [done, setDone] = useState(false);
+  return (
+    <form className="max-w-sm space-y-4" onSubmit={async (e) => {
+      const form = e.currentTarget;
+      const v = values(e);
+      setDone(false);
+      if (await send(() => authClient.changePassword({ currentPassword: v.current, newPassword: v.password, revokeOtherSessions: true }))) {
+        form.reset();
+        setDone(true);
+      }
+    }}>
+      <Field label="Current password" name="current" type="password" autoComplete="current-password" required />
+      <Field label="New password" name="password" {...newPassword} />
+      <ErrorNote>{error}</ErrorNote>
+      <button className="btn" disabled={pending}>Change password</button>
+      <p role="status">{done && "Password changed. Your other devices were logged out."}</p>
+    </form>
+  );
+}
+
+export function DeleteAccountForm() {
+  const { pending, error, send } = useAuthForm();
+  return (
+    <details>
+      <summary className="btn btn-danger">Delete account</summary>
+      <form className="mt-4 max-w-sm space-y-4" onSubmit={async (e) => {
+        const v = values(e);
+        if (await send(() => authClient.deleteUser({ password: v.password }))) window.location.assign("/login");
+      }}>
+        <p>This deletes your account, every vehicle and all their history. It can’t be undone. Export your history from Reports first if you want a copy.</p>
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <ErrorNote>{error}</ErrorNote>
+        <button className="btn btn-danger" disabled={pending}>Delete everything</button>
+      </form>
+    </details>
+  );
+}
+
+export function LogoutButton() {
+  const { pending, error, send } = useAuthForm();
+  return (
+    <div>
+      <button className="btn" disabled={pending} onClick={async () => { if (await send(() => authClient.signOut())) window.location.assign("/login"); }}>Log out</button>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
