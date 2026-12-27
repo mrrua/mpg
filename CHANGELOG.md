@@ -2,6 +2,10 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.1.1 (2026-12-27)
+
+- Fixed the container build, which stopped while installing the database library
+
 ## 0.1.0 (2026-12-27)
 
 First version.

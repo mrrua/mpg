@@ -2,7 +2,9 @@ FROM node:22-bookworm-slim AS build
 # Code lives outside Caravela's /app workspace mount. Only data goes in /app/data.
 WORKDIR /opt/mpg
 COPY package.json package-lock.json ./
-RUN npm ci
+# better-sqlite3 ships ready-made Linux binaries. Without this flag npm tries to
+# compile it again, which needs Python and a compiler that this image lacks.
+RUN npm ci --ignore-scripts
 COPY next.config.ts tsconfig.json postcss.config.mjs ./
 COPY scripts ./scripts
 COPY drizzle ./drizzle
@@ -10,7 +12,7 @@ COPY public ./public
 COPY src ./src
 # Placeholder values for the build only. Real ones come from Env at run time.
 RUN CARAVELA_DATA=/tmp/build BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime BETTER_AUTH_URL=http://localhost:3000 npm run build \
-  && npm prune --omit=dev
+  && npm prune --omit=dev --ignore-scripts
 
 FROM node:22-bookworm-slim
 WORKDIR /opt/mpg
