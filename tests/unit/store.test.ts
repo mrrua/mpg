@@ -12,7 +12,7 @@ type Access = typeof import("@/lib/access");
 let store: Store;
 let access: Access;
 let car: string;
-const base = { name: "Truck", year: null, make: null, model: null, plate: null, startDate: "2026-01-01", startOdometer: 0 };
+const base = { name: "Truck", year: null, make: null, model: null, plate: null, body: "pickup", paint: "red", startDate: "2026-01-01", startOdometer: 0 };
 const repair = { type: "service" as const, date: "2026-01-02", odometer: null, vendor: null, notes: null, fuel: null, items: [{ categoryId: "repair", description: "Belt", cost: 1000 }] };
 
 beforeAll(async () => {

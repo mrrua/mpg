@@ -5,6 +5,7 @@ import { mustHaveVehicle, UserError } from "./access";
 import { requireUser } from "./auth";
 import { duplicateKey, FIELDS, parseRow, type ParsedRow } from "./csv";
 import { parseEntry } from "./entry";
+import { BODIES, PAINTS } from "./looks";
 import { odometerConflict, readings } from "./metrics";
 import * as store from "./store";
 import { CURRENCIES, formatDate, formatDistance, toMetres, toMilli, toMillilitres } from "./units";
@@ -50,6 +51,8 @@ const vehicleInput = z.object({
   make: optional(60),
   model: optional(60),
   plate: optional(20),
+  body: z.enum(BODIES),
+  paint: z.enum(PAINTS),
   startDate: date,
   startOdometer: number("Odometer", "thousands"),
 });

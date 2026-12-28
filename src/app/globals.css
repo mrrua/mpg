@@ -2,132 +2,172 @@
 
 :root {
   color-scheme: light dark;
-  --page: #f3f5f2;
+  --page: #eceef2;
   --surface: #ffffff;
-  --ink: #17201b;
-  --muted: #5a665f;
-  --line: #d9dfda;
-  --field: #87938b;
-  --sign: #00603c;
-  --accent: #00603c;
-  --on-accent: #ffffff;
+  --sunken: #f2f4f7;
+  --ink: #14161a;
+  --on-ink: #ffffff;
+  --muted: #565e69;
+  --line: #dee2e8;
+  --field: #868e99;
+  --focus: #1b50c8;
   --danger: #b3261e;
   --on-danger: #ffffff;
-  --warn-bg: #fff3d6;
-  --warn-ink: #5c4200;
+  --warn-bg: #ffe9b0;
+  --warn-ink: #4a3600;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
   --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #101512;
-    --surface: #191e1b;
-    --ink: #eaf0ec;
-    --muted: #a0aca5;
-    --line: #2e3631;
-    --field: #6b776f;
-    --sign: #00603c;
-    --accent: #5cc797;
-    --on-accent: #06241a;
+    --page: #0c0e11;
+    --surface: #181b20;
+    --sunken: #22262d;
+    --ink: #f3f5f7;
+    --on-ink: #14161a;
+    --muted: #a3acb8;
+    --line: #2b3038;
+    --field: #707985;
+    --focus: #8bb4ff;
     --danger: #ff8a80;
     --on-danger: #3b0906;
-    --warn-bg: #3a2f10;
-    --warn-ink: #ffe09a;
+    --warn-bg: #43350d;
+    --warn-ink: #ffe3a3;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
     --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   }
 }
 
+/* Each vehicle's paint: the field it owns, the text on that field, and the brighter coat the car itself wears. */
+[data-paint] { --on-paint: #ffffff; --car-trim: rgb(0 0 0 / 0.45); }
+[data-paint="yellow"] { --paint: #ffc21a; --car: #ffe482; --on-paint: #14161a; }
+[data-paint="orange"] { --paint: #ff7a1f; --car: #ffb983; --on-paint: #14161a; }
+[data-paint="red"] { --paint: #bd1e2b; --car: #f4525a; }
+[data-paint="pink"] { --paint: #f58fb8; --car: #ffc9dd; --on-paint: #14161a; }
+[data-paint="violet"] { --paint: #5236c4; --car: #9179ff; }
+[data-paint="blue"] { --paint: #1b50c8; --car: #5a97ff; }
+[data-paint="teal"] { --paint: #16b39a; --car: #86e6d6; --on-paint: #14161a; }
+[data-paint="green"] { --paint: #0c5c3c; --car: #25a870; }
+[data-paint="bronze"] { --paint: #6f4526; --car: #b8835a; }
+[data-paint="white"] { --paint: #ccd3dc; --car: #ffffff; --on-paint: #14161a; }
+[data-paint="silver"] { --paint: #8f99a5; --car: #e1e6eb; --on-paint: #14161a; }
+[data-paint="black"] { --paint: #3f454f; --car: #17191d; }
+
 @theme inline {
-  --font-sans: "Overpass Variable", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
   --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-sign: var(--sign);
-  --color-accent: var(--accent);
   --color-danger: var(--danger);
+  --color-paint: var(--paint);
+  --color-on-paint: var(--on-paint);
 }
 
 @layer base {
-  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
-  h1 { font-size: 1.75rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
-  h2 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  html { -webkit-tap-highlight-color: transparent; scrollbar-color: var(--field) transparent; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); line-height: 1.45; }
+  h1 { font-size: 2rem; font-weight: 800; font-stretch: 116%; line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance; }
+  h2 { font-size: 1.1875rem; font-weight: 750; font-stretch: 108%; line-height: 1.2; letter-spacing: -0.015em; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   button, summary, select, ::file-selector-button { cursor: pointer; }
   a, button, summary, label, select { touch-action: manipulation; }
-  ::selection { background: var(--accent); color: var(--on-accent); }
+  ::selection { background: var(--ink); color: var(--on-ink); }
   ::placeholder { color: var(--muted); opacity: 1; }
-  html { -webkit-tap-highlight-color: transparent; }
 }
 
 @layer components {
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  /* Numbers that matter are set wide and heavy, like the badge on a tailgate. */
+  .figure { font-weight: 800; font-stretch: 122%; letter-spacing: -0.045em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .panel { background: var(--surface); border-radius: 20px; }
+  .painted { background: var(--paint); color: var(--on-paint); }
+  .painted :focus-visible, .painted:focus-visible { outline-color: var(--on-paint); }
+  a.painted:focus-visible { outline-color: var(--focus); }
+  .inked { background: #14161a; color: #fff; --muted: #b4bcc7; --line: #343a43; --surface: #14161a; }
+  .inked :focus-visible { outline-color: #fff; }
+
   .btn {
-    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem;
-    padding: 0.25rem 1.125rem 0; border-radius: 8px; border: 1px solid var(--field); font-weight: 700;
-    background: var(--surface); color: var(--ink); text-align: center;
-    transition: background-color 150ms, border-color 150ms, filter 150ms;
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem;
+    padding: 0 1.25rem; border-radius: 14px; font-weight: 700; text-align: center;
+    background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line);
+    transition: background-color 150ms, box-shadow 150ms, filter 150ms, transform 150ms;
   }
-  .btn:hover { border-color: var(--ink); }
-  .btn:active { background: var(--page); }
-  .btn:disabled { opacity: 0.55; cursor: default; }
-  .btn-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .btn-main:hover { filter: brightness(1.1); border-color: var(--accent); }
-  .btn-main:active { background: var(--accent); filter: brightness(0.92); }
-  .btn-danger { color: var(--danger); border-color: var(--danger); }
-  .btn-danger:hover { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
-  /* The step that really deletes. */
-  .btn-delete { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
-  .btn-delete:hover { border-color: var(--danger); filter: brightness(1.1); }
-  .btn-delete:active { background: var(--danger); filter: brightness(0.92); }
+  .btn:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+  .btn-main { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  .btn-main:hover { box-shadow: none; filter: brightness(1.35); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { box-shadow: inset 0 0 0 1.5px var(--danger); }
+  .btn-delete { background: var(--danger); color: var(--on-danger); box-shadow: none; }
+  .btn-delete:hover { box-shadow: none; filter: brightness(1.1); }
   .btn:disabled:hover { filter: none; }
-  .link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-  .link:hover { text-decoration-thickness: 2px; }
+  /* On paint, the main button is the text color with the paint showing through its label. */
+  .btn-paint { background: var(--on-paint); color: var(--paint); box-shadow: none; }
+  .btn-paint:hover { box-shadow: none; filter: brightness(0.92); }
+  .btn-ghost { background: color-mix(in srgb, var(--on-paint) 14%, transparent); color: var(--on-paint); box-shadow: none; }
+  .btn-ghost:hover { background: color-mix(in srgb, var(--on-paint) 24%, transparent); box-shadow: none; }
+
+  .link { color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: var(--field); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+  .link:hover { text-decoration-color: currentColor; }
   /* A link on its own line gets a finger-sized target without taking more room. */
   .link-tap { display: inline-block; padding-block: 0.625rem; margin-block: -0.625rem; }
-  .back {
-    display: flex; align-items: center; gap: 0.375rem; width: fit-content; max-width: 100%; min-height: 2.75rem;
-    margin-block: -0.75rem 0; color: var(--muted); font-weight: 600;
-  }
-  .back:hover { color: var(--ink); }
+  .back { display: flex; align-items: center; gap: 0.5rem; width: fit-content; max-width: 100%; min-height: 2.75rem; font-weight: 650; }
+  .back:hover { text-decoration: underline; text-underline-offset: 4px; }
+
   .link-hint { position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; }
   /* Quick pages never show it. */
   .link-hint.is-pending { animation: link-hint 700ms 150ms ease-in-out infinite alternate; }
   @keyframes link-hint { from { opacity: 0.06; } to { opacity: 0.2; } }
-  .label { display: block; font-weight: 600; font-size: 0.9375rem; margin-bottom: 0.25rem; }
+
+  .label { display: block; font-weight: 650; font-size: 0.9375rem; margin-bottom: 0.375rem; }
   .input {
-    width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--field); border-radius: 8px;
-    background: var(--surface); color: var(--ink); font-size: 1rem;
+    width: 100%; min-width: 0; min-height: 3.25rem; padding: 0.5rem 0.875rem; border: 1.5px solid transparent; border-radius: 12px;
+    background: var(--sunken); color: var(--ink); font-size: 1.0625rem; font-weight: 550; font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 0 0 1px var(--field); transition: box-shadow 150ms, background-color 150ms;
   }
-  .input:hover { border-color: var(--ink); }
-  textarea.input { display: block; padding-block: 0.625rem; }
+  .input:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+  .input:focus { outline: none; background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--focus); }
+  .input::placeholder { font-weight: 450; }
+  textarea.input { display: block; padding-block: 0.75rem; }
   select.input {
     appearance: none; padding-right: 2.25rem; text-overflow: ellipsis;
-    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23748078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 0.75rem;
+    background: var(--sunken) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23777f8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.875rem center / 0.75rem;
   }
+  /* The numbers typed at the pump: bigger, so they can be checked at a glance. */
+  .input-big { min-height: 4rem; font-size: 1.5rem; font-weight: 750; font-stretch: 108%; letter-spacing: -0.02em; }
+  @media (max-width: 359px) { .input-big { padding-inline: 0.5rem; font-size: 1.125rem; } }
   /* Safari centers dates and shrinks the box without these. */
   input[type="date"].input { appearance: none; }
   input::-webkit-date-and-time-value { text-align: left; }
-  input[type="file"].input { padding: 0.3125rem; }
+  input[type="file"].input { padding: 0.375rem; }
   .input::file-selector-button {
-    min-height: 2rem; margin-right: 0.75rem; padding: 0.1875rem 0.75rem 0; border: 0; border-radius: 5px;
-    background: var(--accent); color: var(--on-accent); font-weight: 700;
+    min-height: 2.375rem; margin-right: 0.875rem; padding: 0 1rem; border: 0; border-radius: 8px;
+    background: var(--ink); color: var(--on-ink); font-weight: 700;
   }
-  .check { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; }
-  .check input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--accent); }
-  .note-error { color: var(--danger); font-weight: 600; }
-  .note-warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 0.75rem 1rem; }
-  /* A highway guide sign: white rule set just inside the edge. */
-  .sign { background: var(--sign); color: #fff; border-radius: 14px; padding: 5px; }
-  .sign :focus-visible, .sign:focus-visible { outline-color: #fff; }
-  a.sign:focus-visible { outline-color: var(--accent); }
-  .sign > div { border: 2px solid #fff; border-radius: 10px; }
-  .num { font-variant-numeric: tabular-nums; }
+  .check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+  .check input { width: 1.375rem; height: 1.375rem; flex: none; accent-color: var(--ink); }
+
+  /* The real control, unseen but covering its whole tile, so touch and screen readers find it there. */
+  .tile-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+  /* One choice out of a few, side by side. */
+  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.25rem; border-radius: 14px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .segment > * { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 11px; font-weight: 650; text-align: center; line-height: 1.15; }
+  .segment > :hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .segment > [aria-current] { background: var(--ink); color: var(--on-ink); }
+
+  .note-error { color: var(--danger); font-weight: 650; }
+  .note-warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 14px; padding: 0.875rem 1rem; }
+
   .table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
   .table th { text-align: left; font-weight: 600; color: var(--muted); }
-  .table th, .table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .table th, .table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
   .table tr:last-child td { border-bottom: 0; }
   /* In a padded panel, the outer columns line up with the heading. */
   .table-flush :is(th, td):first-child { padding-left: 0; }
@@ -135,7 +175,13 @@
   .table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 }
 
+/* Opening a car drives it from its card to the top of its page. The rest of the page just changes. */
+::view-transition-group(.car) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
+::view-transition-group(.field) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .link-hint.is-pending { animation: none; opacity: 0.12; }
 }

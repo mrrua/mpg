@@ -1,66 +1,112 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Car } from "@/components/car";
+import { CarArt } from "@/components/car-art";
+import { StackChart } from "@/components/charts";
 import { LinkHint } from "@/components/chrome";
+import { EntryRow } from "@/components/entry-list";
+import { Icon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
+import { chartSlots } from "@/lib/looks";
+import { costIn } from "@/lib/metrics";
 import { defaultFilter, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
 import { summarize } from "@/lib/summary";
-import { distanceWord, formatDistance } from "@/lib/units";
+import { distanceWord, formatDistance, fromMilli } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Garage" };
+const MONTHS = 6;
 
 export default async function Garage() {
   const user = await requireUser();
   const prefs = getPrefs(user.id);
-  const filter = defaultFilter(getCategories(user.id));
+  const categories = getCategories(user.id);
+  const filter = defaultFilter(categories);
   const all = garageFor(user.id);
   const active = all.filter((v) => !v.archived);
   const archived = all.filter((v) => v.archived);
+  const word = distanceWord(prefs.distanceUnit);
 
   if (!all.length) return (
-    <div className="max-w-md">
-      <h1>Your garage is empty</h1>
-      <p className="mt-2 mb-6">Add a vehicle with its current odometer reading. Then log fill-ups and service to see what each {distanceWord(prefs.distanceUnit)} costs.</p>
-      <Link className="btn btn-main" href="/vehicles/new">Add a vehicle</Link>
-    </div>
+    <section data-paint="yellow" className="painted overflow-hidden rounded-[28px] px-6 pt-8 sm:grid sm:grid-cols-2 sm:items-end sm:gap-8 sm:px-10 sm:pt-14">
+      <div className="pb-8 sm:pb-14">
+        <h1 className="text-4xl sm:text-5xl">Your garage is empty</h1>
+        <p className="mt-4 mb-7 max-w-md text-lg">Add a vehicle with its current odometer reading. Then log fill-ups and service to see what each {word} costs.</p>
+        <Link className="btn btn-paint text-lg" href="/vehicles/new">Add a vehicle</Link>
+      </div>
+      <Car body="hatchback" paint="yellow" road className="mx-auto w-full max-w-md pb-6" />
+    </section>
   );
 
+  const single = active.length === 1;
   const card = (v: GarageVehicle) => {
     const s = summarize(v.metric, filter, prefs);
     const details = [v.year, v.make, v.model].filter(Boolean).join(" ");
     return (
-      <li key={v.id} className="panel flex flex-col p-5">
-        <h2 className="text-xl"><Link href={`/vehicles/${v.id}`} className="break-words hover:underline">{v.name}</Link></h2>
-        {details && <p className="text-muted">{details}</p>}
-        <dl className="mt-4 mb-5 grid grid-cols-2 gap-x-4 gap-y-3">
-          <div className="col-span-2">
-            <dt className="text-sm text-muted">Cost per {distanceWord(prefs.distanceUnit)}</dt>
-            <dd className={s.costPer ? "mt-1 text-4xl leading-none font-extrabold tracking-tight" : "font-semibold"}>{s.costPer ?? "Not enough data yet"}</dd>
-          </div>
-          <div><dt className="text-sm text-muted">Last tank</dt><dd className="font-semibold">{s.lastEfficiency ?? "Needs two full tanks"}</dd></div>
-          <div><dt className="text-sm text-muted">Odometer</dt><dd className="font-semibold">{formatDistance(s.odometer, prefs)}</dd></div>
-        </dl>
-        <div className="mt-auto flex gap-3">
-          {!v.archived && <Link className="btn btn-main flex-1" href={`/vehicles/${v.id}/events/new?type=fuel`} aria-label={`Add fill-up for ${v.name}`}>Add fill-up<LinkHint /></Link>}
-          <Link className="btn flex-1" href={`/vehicles/${v.id}`} aria-label={`View history for ${v.name}`}>History<LinkHint /></Link>
+      <li key={v.id} data-paint={v.paint} className={`painted relative flex flex-col overflow-hidden rounded-[28px] p-5 sm:p-7 ${single ? "md:grid md:grid-cols-[2fr_3fr] md:grid-rows-[auto_1fr] md:gap-x-10" : ""}`}>
+        <div className="min-w-0">
+          <h2 className="text-2xl break-words"><Link href={`/vehicles/${v.id}`} className="after:absolute after:inset-0 after:rounded-[28px]">{v.name}<LinkHint /></Link></h2>
+          <p className="mt-1">{details || "\u00a0"}</p>
         </div>
+        <div className={single ? "md:col-start-2 md:row-span-2 md:row-start-1 md:self-center" : ""}><CarArt v={v} className={`mx-auto my-4 w-full ${single ? "max-w-2xl" : "max-w-sm"}`} /></div>
+        <div className="@container mt-auto"><div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            {s.costPer
+              ? <p><span className="figure block text-5xl @sm:text-6xl">{s.costPer}</span><span className="mt-2 block font-semibold">per {word}</span></p>
+              : <p className="max-w-44 text-lg leading-snug font-bold">Log a few entries to see your cost per {word}</p>}
+          </div>
+          {!v.archived && <Link className="btn btn-paint z-1 flex-none" href={`/vehicles/${v.id}/events/new?type=fuel`} aria-label={`Add fill-up for ${v.name}`}><Icon name="fuel" />Fill-up<LinkHint /></Link>}
+        </div></div>
+        <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3.5 font-semibold" style={{ borderColor: "color-mix(in srgb, var(--on-paint) 25%, transparent)" }}>
+          <span>{s.lastEfficiency ? <>{s.lastEfficiency}<span className="font-normal"> last tank</span></> : "No fuel economy yet"}</span>
+          <span className="num">{formatDistance(s.odometer, prefs)}</span>
+        </p>
       </li>
     );
   };
+  const grid = `grid gap-4 sm:gap-5 ${single ? "" : active.length === 2 || active.length === 4 ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`;
+
+  // The last six months, counted from the newest entry so a quiet garage still shows something.
+  const entries = all.flatMap((v) => v.events.map((e) => ({ e, v }))).sort((a, b) => b.e.date.localeCompare(a.e.date) || b.e.createdAt.getTime() - a.e.createdAt.getTime());
+  const newest = entries[0]?.e.date;
+  const months = newest ? Array.from({ length: MONTHS }, (_, i) => {
+    const [y, m] = newest.split("-").map(Number);
+    return { from: new Date(Date.UTC(y, m - MONTHS + i, 1)).toISOString().slice(0, 10), to: new Date(Date.UTC(y, m - MONTHS + i + 1, 0)).toISOString().slice(0, 10) };
+  }) : [];
+  const slots = chartSlots(all);
+  const spend = months.map((r) => ({
+    x: Date.parse(`${r.from}T00:00:00Z`),
+    ...Object.fromEntries(all.filter((v) => slots.has(v.id)).map((v) => [v.id, fromMilli(costIn(v.metric, r, filter))])),
+  }));
+  const spenders = all.filter((v) => slots.has(v.id) && months.some((r) => costIn(v.metric, r, filter) !== 0)).map((v) => ({ key: v.id, name: v.name, slot: slots.get(v.id)! }));
+  const cats = { names: new Map(categories.map((c) => [c.id, c.name])), credit: new Set(categories.filter((c) => c.credit).map((c) => c.id)) };
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1>Garage</h1>
         <Link className="btn" href="/vehicles/new">Add a vehicle</Link>
       </div>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{active.map(card)}</ul>
+      <ul className={grid}>{active.map(card)}</ul>
+
+      {entries.length > 0 && (
+        <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 md:grid-cols-2">
+          <section className="panel min-w-0 p-5 sm:p-7">
+            <h2 className="mb-4">Spending by month</h2>
+            {spenders.length ? <StackChart rows={spend} series={spenders} kind="money" x="month" currency={prefs.currency} /> : <p className="text-muted">No costs in the last six months.</p>}
+          </section>
+          <section className="panel min-w-0 p-5 sm:p-7">
+            <h2 className="mb-2">Latest entries</h2>
+            <ul>{entries.slice(0, 5).map(({ e, v }) => <EntryRow key={e.id} e={e} detail={all.length > 1 ? v.name : (e.vendor ?? "")} cats={cats} prefs={prefs} />)}</ul>
+          </section>
+        </div>
+      )}
+
       {archived.length > 0 && (
         <details className="group mt-8" open={!active.length}>
           <summary className="flex min-h-11 w-fit list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
-            <svg viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 1.5 8.5 6 4 10.5" /></svg>
-            <span className="pt-0.5">Archived vehicles ({archived.length})</span>
+            <Icon name="next" className="size-4 transition-transform group-open:rotate-90" />Archived vehicles ({archived.length})
           </summary>
-          <ul className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{archived.map(card)}</ul>
+          <ul className="mt-2 grid gap-4 sm:gap-5 md:grid-cols-2">{archived.map(card)}</ul>
         </details>
       )}
     </>

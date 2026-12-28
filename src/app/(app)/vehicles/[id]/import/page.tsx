@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackLink } from "@/components/chrome";
+import { FormHead } from "@/components/form-head";
 import { ImportWizard } from "@/components/import-wizard";
 import { ConfirmButton } from "@/components/ui";
 import { undoImport } from "@/lib/actions";
@@ -14,18 +14,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const past = importsFor(user.id, vehicle.id);
   return (
     <>
-      <BackLink href={`/vehicles/${vehicle.id}`}>{vehicle.name}</BackLink>
-      <h1>Import a CSV</h1>
+      <FormHead v={vehicle} title="Import a CSV" />
       <ImportWizard
         vehicleId={vehicle.id} prefs={prefs} existing={eventKeys(user.id, vehicle.id)}
         categories={getCategories(user.id).map((c) => ({ id: c.id, name: c.name }))}
       />
       {past.length > 0 && (
-        <section className="mt-12 border-t border-line pt-6">
-          <h2 className="mb-3">Past imports</h2>
-          <ul className="panel divide-y divide-line">
+        <section className="panel mt-4 p-5 sm:mt-5 sm:p-7">
+          <h2 className="mb-2">Past imports</h2>
+          <ul className="divide-y divide-line">
             {past.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span className="min-w-0 break-words"><strong>{i.fileName}</strong><span className="block text-sm text-muted">{i.rowCount} {i.rowCount === 1 ? "entry" : "entries"} on {formatDate(i.createdAt.toISOString().slice(0, 10))}</span></span>
                 <ConfirmButton label="Undo import" confirm="Remove them" question="Remove every entry this import added, including any you’ve edited since?" action={undoImport.bind(null, vehicle.id, i.id)} />
               </li>

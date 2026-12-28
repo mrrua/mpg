@@ -2,6 +2,19 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.3.0 (2026-12-27)
+
+- A new look for the whole app, on phones and computers, in light and dark
+- Give each vehicle a shape and a paint color. It's drawn that way in your garage, on its page and while you log. Vehicles you already have start as a blue sedan until you change them under "Edit vehicle"
+- Log from almost anywhere: the + button opens a fill-up for the vehicle you used last, and switching vehicles is one tap
+- See a tank's fuel economy, fuel cost per mile and distance while you type, before you save
+- "Where each mile goes" splits cost per mile into fuel, insurance, tires and the rest
+- The garage shows spending by month and your latest entries
+- Vehicle pages chart fuel economy tank by tank and group history by month, with totals
+- Costs per mile under a dollar read as cents, such as 28.6¢, in US, Canadian, Australian and New Zealand dollars
+- The import preview fits phones without scrolling sideways
+- A new app icon. If mpg is already on your home screen, you may need to add it again to see it
+
 ## 0.2.2 (2026-12-27)
 
 - Fixed sign-up while email isn't set up: new accounts go straight to the garage instead of waiting for a confirmation email that never comes

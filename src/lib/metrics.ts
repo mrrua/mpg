@@ -89,6 +89,25 @@ export function fuelSegments(v: MetricVehicle): FuelSegment[] {
   return out;
 }
 
+export type OpenTank = { date: string; odometer: number; volume: number; cost: number };
+
+/** The last full tank, plus any partial fills since: what the next full tank is measured from. */
+export function openTank(v: MetricVehicle): OpenTank | null {
+  const fills = v.events
+    .filter((e) => e.fuel && e.odometer !== null)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.odometer! - b.odometer!);
+  let open: OpenTank | null = null;
+  for (const e of fills) {
+    if (e.fuel!.missedPrevious) open = null;
+    if (e.fuel!.fullTank) open = { date: e.date, odometer: e.odometer!, volume: 0, cost: 0 };
+    else if (open) {
+      const { odometer, volume, cost }: OpenTank = open;
+      open = { date: e.date, odometer, volume: volume + e.fuel!.volume, cost: cost + e.items.reduce((n, i) => n + i.cost, 0) };
+    }
+  }
+  return open;
+}
+
 export function fuelUse(segments: FuelSegment[], range: Range): { distance: number; volume: number } | null {
   let distance = 0;
   let volume = 0;

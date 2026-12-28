@@ -78,6 +78,9 @@ export const vehicles = sqliteTable("vehicles", {
   make: text("make"),
   model: text("model"),
   plate: text("plate"),
+  /** How it's drawn. The allowed values are in lib/looks.ts. */
+  body: text("body").notNull().default("sedan"),
+  paint: text("paint").notNull().default("blue"),
   startDate: text("start_date").notNull(),
   startOdometer: integer("start_odometer").notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),

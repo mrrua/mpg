@@ -47,16 +47,14 @@ export function formatMoney(milli: number, p: Prefs, opts: { whole?: boolean } =
     ...(opts.whole ? { maximumFractionDigits: 0, minimumFractionDigits: 0 } : {}),
   }).format(fromMilli(milli));
 }
-/** Cost per mile needs one more decimal than ordinary prices to be useful. */
-export function formatUnitPrice(value: number, p: Prefs) {
-  const digits = new Intl.NumberFormat(LOCALE, { style: "currency", currency: p.currency }).resolvedOptions()
-    .maximumFractionDigits!;
-  return new Intl.NumberFormat(LOCALE, {
-    style: "currency",
-    currency: p.currency,
-    minimumFractionDigits: digits + 1,
-    maximumFractionDigits: digits + 1,
-  }).format(value);
+const CENTS = new Set(["USD", "CAD", "AUD", "NZD"]);
+/** Cost per mile. Under a dollar it reads as cents, which is how people talk about it: 28.6¢.
+ * Other currencies get one more decimal than ordinary prices. */
+export function formatUnitPrice(value: number, p: { currency: string }, opts: { short?: boolean } = {}) {
+  if (CENTS.has(p.currency) && Math.abs(value) < 0.9995) return `${(value * 100).toFixed(opts.short ? 0 : 1)}¢`;
+  const money = { style: "currency", currency: p.currency } as const;
+  const digits = new Intl.NumberFormat(LOCALE, money).resolvedOptions().maximumFractionDigits! + (opts.short ? 0 : 1);
+  return new Intl.NumberFormat(LOCALE, { ...money, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 /** Thousandths per metre, to main currency units per mile or km. */
 export const costPerDistance = (milliPerMetre: number, u: DistanceUnit) => (milliPerMetre * METRES[u]) / 1000;
@@ -73,6 +71,9 @@ export function efficiencyValue(metres: number, ml: number, p: Prefs) {
 }
 export const formatEfficiency = (metres: number, ml: number, p: Prefs) =>
   `${efficiencyValue(metres, ml, p).toFixed(1)} ${efficiencyLabel(p)}`;
+
+export const formatMonth = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(LOCALE, { timeZone: "UTC", year: "numeric", month: "long" });
 
 export function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE, {

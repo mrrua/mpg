@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/chrome";
 import { EventForm } from "@/components/event-form";
+import { FormHead } from "@/components/form-head";
 import { ConfirmButton } from "@/components/ui";
 import { deleteEvent } from "@/lib/actions";
 import { formCategories, formUnits } from "@/lib/event-form-props";
@@ -18,10 +18,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
   const e = eventsFor(user.id, vehicle.id).find((x) => x.id === eventId) ?? notFound();
   return (
     <>
-      <BackLink href={`/vehicles/${vehicle.id}`}>{vehicle.name}</BackLink>
-      <h1>Edit {NAMES[e.type]}</h1>
+      <FormHead v={vehicle} title={`Edit ${NAMES[e.type]}`} />
       <EventForm
-        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id), e.type)} lastOdometer=""
+        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id), e.type)} lastOdometer="" tank={null} prefs={prefs}
         initial={{
           type: e.type, date: e.date, vendor: e.vendor ?? "", notes: e.notes ?? "",
           odometer: e.odometer === null ? "" : distanceInput(e.odometer, prefs.distanceUnit),
@@ -30,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
           items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: moneyInput(i.cost) })),
         }}
       />
-      <div className="mt-10 max-w-lg border-t border-line pt-6">
+      <div className="mt-8">
         <ConfirmButton label="Delete entry" confirm="Delete it" question="Delete this entry? This can’t be undone." action={deleteEvent.bind(null, vehicle.id, e.id)} after={`/vehicles/${vehicle.id}`} />
       </div>
     </>

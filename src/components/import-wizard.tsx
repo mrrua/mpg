@@ -62,7 +62,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
   const pick = <K extends keyof ParseOptions>(k: K) => ({ value: options[k], onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setOptions({ ...options, [k]: e.target.value as ParseOptions[K] }) });
 
   if (done !== null) return (
-    <div className="panel mt-6 max-w-lg space-y-4 p-5" role="status">
+    <div className="panel mt-4 space-y-4 p-5 sm:mt-5 sm:p-7" role="status">
       <h2>Imported {done} {done === 1 ? "entry" : "entries"}</h2>
       <p>If something looks wrong, you can undo the whole import from this page.</p>
       <div className="flex flex-wrap gap-3">
@@ -76,8 +76,8 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
   const order = results.map((r, i) => ({ ...r, i })).sort((a, b) => Number(a.p.ok) - Number(b.p.ok) || Number(b.duplicate) - Number(a.duplicate) || a.i - b.i);
 
   return (
-    <div className="mt-6 space-y-8">
-      <div className="max-w-lg">
+    <div className="mt-4 space-y-4 sm:mt-5">
+      <div className="panel p-5 sm:p-7">
         <label className="label" htmlFor={inputId}>CSV file</label>
         <input id={inputId} className="input" type="file" accept=".csv,text/csv,text/plain" onChange={(e) => open(e.target.files?.[0])} />
         <p className="mt-1 text-sm text-muted">From Excel, Numbers or Google Sheets, export or download as CSV first.</p>
@@ -86,7 +86,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
 
       {file && (
         <>
-          <section>
+          <section className="panel p-5 sm:p-7">
             <h2>Match your columns</h2>
             <p className="mb-4 text-muted">We guessed from the column names. Rows with a fuel amount become fill-ups. The rest become service or other costs.</p>
             <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 items-end lg:grid-cols-4">
@@ -99,7 +99,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
             </div>
           </section>
 
-          <section>
+          <section className="panel p-5 sm:p-7">
             <h2 className="mb-4">How the file is written</h2>
             <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 items-end lg:grid-cols-5">
               <Select label="Dates" {...pick("dateFormat")}>
@@ -112,13 +112,26 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
             </div>
           </section>
 
-          <section>
+          <section className="panel p-5 sm:p-7">
             <h2>Check before importing</h2>
             <p className="mb-3" role="status">
               {results.length} rows: <strong>{ready} ready</strong>, {errors} with problems, {duplicates} already logged.
             </p>
-            <div className="panel overflow-x-auto">
-              <table className="table">
+            {/* Six columns don't fit a phone, so each row gets two lines there. */}
+            <ul className="divide-y divide-line sm:hidden">
+              {order.slice(0, PREVIEW).map(({ p, duplicate, i }) => (
+                <li key={i} className={`py-3 ${duplicate && skipDuplicates ? "text-muted" : ""}`}>
+                  {p.ok ? (
+                    <>
+                      <p className="flex justify-between gap-3 font-bold"><span className="min-w-0 break-words">{names.get(p.row.categoryId)}{p.row.description && `: ${p.row.description}`}</span><span className="num">{formatMoney(p.row.cost, prefs)}</span></p>
+                      <p className="num text-sm text-muted">{[formatDate(p.row.date), p.row.odometer !== null && formatDistance(p.row.odometer, prefs), p.row.volume !== null && formatVolume(p.row.volume, prefs), duplicate && "already logged"].filter(Boolean).join(", ")}</p>
+                    </>
+                  ) : <p className="note-error">Row {i + 2}: {p.error}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="overflow-x-auto max-sm:hidden">
+              <table className="table table-flush">
                 <thead><tr><th className="r">Row</th><th>Date</th><th>Entry</th><th className="r">Odometer</th><th className="r">Fuel</th><th className="r">Cost</th></tr></thead>
                 <tbody>
                   {order.slice(0, PREVIEW).map(({ p, duplicate, i }) => (
@@ -146,7 +159,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
             </div>
             <ErrorNote>{problem?.error}</ErrorNote>
             <Submit
-              className="btn btn-main mt-3" pending={pending} busy="Importing" disabled={!ready || (errors > 0 && !skipErrors)}
+              className="btn btn-main mt-3 min-h-14 px-7 text-lg max-sm:w-full" pending={pending} busy="Importing" disabled={!ready || (errors > 0 && !skipErrors)}
               onClick={async () => {
                 const r = await save(() => importCsv(vehicleId, { fileName: file.name.slice(0, 200), options, rows: raw, skipErrors, skipDuplicates }));
                 if (r) setDone(r.count);

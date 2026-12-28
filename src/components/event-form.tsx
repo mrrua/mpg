@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveEvent, type EventInput } from "@/lib/actions";
 import { parseEntry } from "@/lib/entry";
+import type { OpenTank } from "@/lib/metrics";
+import { distanceWord, efficiencyLabel, efficiencyValue, fromMetres, formatUnitPrice, toMetres, toMilli, toMillilitres, type Prefs } from "@/lib/units";
 import { useToday } from "./use-today";
 import { Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
 
@@ -15,9 +17,12 @@ type Props = {
   lastOdometer: string;
   units: { distance: string; volume: string; currency: string; decimals: number };
   categories: { id: string; name: string }[];
+  /** What this fill-up is measured from. Null when there's no full tank before it, or it's an old entry. */
+  tank: OpenTank | null;
+  prefs: Prefs;
 };
 
-export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories }: Props) {
+export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories, tank, prefs }: Props) {
   const [v, setV] = useState(initial);
   const isFuel = v.type === "fuel";
   const { pending, problem, save, clear } = useSave();
@@ -55,7 +60,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
     setPrice(n.price);
     set({ volume: n.volume, items: [{ ...v.items[0], cost: n.total }] });
   }
-  const fuel = (k: Fuel, value: string) => ({ value, inputMode: "decimal" as const, onChange: (e: React.ChangeEvent<HTMLInputElement>) => changeFuel(k, e.target.value) });
+  const fuel = (k: Fuel, value: string) => ({ value, className: "input input-big", autoComplete: "off", inputMode: "decimal" as const, onChange: (e: React.ChangeEvent<HTMLInputElement>) => changeFuel(k, e.target.value) });
 
   const setItem = (i: number, patch: Partial<(typeof v.items)[number]>) => set({ items: v.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) });
   const sum = v.items.reduce((n, i) => n + (parseEntry(i.cost, "thousands") ?? 0), 0);
@@ -64,18 +69,34 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
     if (await save(() => saveEvent(vehicleId, eventId, { ...v, confirmed }))) router.push(back);
   }
 
+  // What the numbers typed so far say about this tank, before anything is saved.
+  const live = (() => {
+    if (!isFuel || !tank || !v.fullTank || v.missedPrevious || (v.date && v.date < tank.date)) return null;
+    const odometer = parseEntry(v.odometer, "thousands");
+    const distance = odometer === null ? 0 : toMetres(odometer, prefs.distanceUnit) - tank.odometer;
+    if (distance <= 0) return null;
+    const volume = parseEntry(v.volume, "decimal");
+    const total = parseEntry(v.items[0].cost, "thousands");
+    return {
+      distance: Math.round(fromMetres(distance, prefs.distanceUnit)).toLocaleString("en-US"),
+      economy: volume ? efficiencyValue(distance, toMillilitres(volume, prefs.volumeUnit) + tank.volume, prefs).toFixed(1) : null,
+      cost: total ? formatUnitPrice((toMilli(total) + tank.cost) / 1000 / fromMetres(distance, prefs.distanceUnit), prefs) : null,
+    };
+  })();
+
   return (
-    <form className="mt-6 max-w-lg space-y-5" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
-      <div className="grid gap-4 min-[360px]:grid-cols-2">
-        <Field label="Date" type="date" required {...text("date")} />
-        <Field label="Odometer" suffix={isFuel ? units.distance : `${units.distance}, optional`} inputMode="decimal" required={isFuel} autoFocus={!eventId}
+    <form className={`mt-4 ${isFuel && !eventId ? "lg:grid lg:grid-cols-[3fr_2fr] lg:items-start lg:gap-x-5" : "lg:max-w-3xl"}`} onSubmit={(e) => { e.preventDefault(); submit(false); }}>
+      <div className="panel space-y-5 p-5 sm:p-7">
+      <div className={`grid gap-4 ${isFuel ? "min-[360px]:grid-cols-[2fr_3fr] items-start" : "min-[360px]:grid-cols-2"}`}>
+        <Field label="Date" type="date" required className={isFuel ? "input min-h-16" : "input"} {...text("date")} />
+        <Field label="Odometer" suffix={isFuel ? units.distance : `${units.distance}, optional`} inputMode="decimal" required={isFuel} autoFocus={!eventId} autoComplete="off" className={isFuel ? "input input-big" : "input"}
           hint={lastOdometer ? `Last: ${lastOdometer}` : undefined} {...text("odometer")} />
       </div>
 
       {isFuel ? (
         <>
           <fieldset>
-            <legend className="mb-2 text-sm text-muted">Fill in any two and the third is worked out.</legend>
+            <legend className="mb-3 text-muted">Fill in any two and the third is worked out.</legend>
             <div className="grid grid-cols-3 items-end gap-3">
               <Field label="Amount" suffix={units.volume} required {...fuel("volume", v.volume)} />
               <Field label={`Price/${units.volume}`} {...fuel("price", price)} />
@@ -86,15 +107,14 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
             <Check label="Filled the tank" checked={v.fullTank} onChange={(e) => set({ fullTank: e.target.checked })} />
             <Check label="I missed logging a fill-up before this one" checked={v.missedPrevious} onChange={(e) => set({ missedPrevious: e.target.checked })} />
           </div>
-          <Field label="Station" suffix="optional" maxLength={120} {...text("vendor")} />
         </>
       ) : (
         <>
           <Field label={v.type === "service" ? "Shop" : "Paid to"} suffix="optional" maxLength={120} {...text("vendor")} />
           <fieldset className="space-y-4">
-            <legend className="mb-2 text-lg font-bold">{v.type === "service" ? "What was done" : "What it was for"}</legend>
+            <legend className="mb-3 text-lg font-bold">{v.type === "service" ? "What was done" : "What it was for"}</legend>
             {v.items.map((it, i) => (
-              <div key={i} className="panel space-y-3 p-4">
+              <div key={i} className="space-y-3 rounded-2xl p-4 shadow-[inset_0_0_0_1.5px_var(--line)]">
                 <Field label="Description" placeholder={v.type === "service" ? "Oil and filter change" : "Six-month policy"} maxLength={200}
                   value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
                 <div className="grid gap-3 min-[360px]:grid-cols-2">
@@ -113,12 +133,37 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           </fieldset>
         </>
       )}
-
-      <div>
-        <label className="label" htmlFor="notes">Notes <span className="font-normal text-muted">(optional)</span></label>
-        <textarea id="notes" className="input" rows={3} maxLength={2000} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
       </div>
 
+      {isFuel && !eventId && (
+        <aside className="inked mt-4 rounded-[20px] p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:p-7" aria-live="polite">
+          <h2>This tank</h2>
+          {live ? (
+            <dl className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-4 lg:block lg:space-y-6">
+              <div><dd className="figure text-6xl lg:text-7xl">{live.economy ?? "–"}</dd><dt className="mt-2 text-muted">{efficiencyLabel(prefs)}</dt></div>
+              <div><dd className="figure text-3xl">{live.cost ?? "–"}</dd><dt className="mt-1.5 text-muted">fuel per {distanceWord(prefs.distanceUnit)}</dt></div>
+              <div><dd className="figure text-3xl">{live.distance}</dd><dt className="mt-1.5 text-muted">{prefs.distanceUnit} driven</dt></div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-muted">
+              {!tank ? "Fuel economy starts with your next full tank after this one."
+                : !v.fullTank ? "Partial fills are added to your next full tank."
+                : v.missedPrevious ? "Fuel economy picks up again at your next full tank."
+                : "Enter the odometer and fuel to see how this tank did."}
+            </p>
+          )}
+        </aside>
+      )}
+
+      <div className="panel mt-4 space-y-5 p-5 sm:p-7">
+        {isFuel && <Field label="Station" suffix="optional" maxLength={120} {...text("vendor")} />}
+        <div>
+          <label className="label" htmlFor="notes">Notes <span className="font-normal text-muted">(optional)</span></label>
+          <textarea id="notes" className="input" rows={3} maxLength={2000} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-4">
       {problem?.warning
         ? (
           <div className="note-warn space-y-3" role="alert">
@@ -127,9 +172,10 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           </div>
         )
         : <ErrorNote>{problem?.error}</ErrorNote>}
-      <div className="flex gap-3">
-        <Submit className="btn btn-main flex-1 sm:flex-none" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
-        <Link className="btn" href={back}>Cancel</Link>
+      <div className="z-10 flex gap-3 bg-page max-sm:sticky max-sm:bottom-0 max-sm:-mx-4 max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
+        <Link className="btn min-h-14" href={back}>Cancel</Link>
+      </div>
       </div>
     </form>
   );

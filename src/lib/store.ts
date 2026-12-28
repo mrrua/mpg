@@ -47,7 +47,7 @@ export function deleteCategory(userId: string, id: string) {
 
 /* ---- Vehicles ---- */
 
-export type VehicleFields = Pick<Vehicle, "name" | "year" | "make" | "model" | "plate" | "startDate" | "startOdometer">;
+export type VehicleFields = Pick<Vehicle, "name" | "year" | "make" | "model" | "plate" | "body" | "paint" | "startDate" | "startOdometer">;
 
 export function createVehicle(userId: string, fields: VehicleFields): string {
   const id = randomUUID();

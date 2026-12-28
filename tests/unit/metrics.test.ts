@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  costIn, costPerMetre, distanceIn, fuelSegments, fuelUse, monthsIn, odometerConflict, readings,
+  costIn, costPerMetre, distanceIn, fuelSegments, fuelUse, monthsIn, odometerConflict, openTank, readings,
   runningCostPerMetre, spendByMonth, type MetricEvent, type MetricVehicle,
 } from "@/lib/metrics";
 
@@ -16,6 +16,15 @@ const other = (date: string, categoryId: string, cost: number, odometer: number 
 const car = (events: MetricEvent[], startDate = "2026-01-01", startOdometer = 1000): MetricVehicle => ({ startDate, startOdometer, events });
 const all = { from: null, to: null };
 const set = (...ids: string[]) => new Set(ids);
+
+describe("open tank", () => {
+  test("starts at the last full tank and adds partial fills since", () => {
+    expect(openTank(car([]))).toBeNull();
+    expect(openTank(car([fuel("2026-01-05", 1000, 10, 40), fuel("2026-01-09", 1100, 4, 15, { partial: true })])))
+      .toEqual({ date: "2026-01-09", odometer: 1000, volume: 4, cost: 15 });
+    expect(openTank(car([fuel("2026-01-05", 1000, 10, 40), fuel("2026-01-09", 1100, 4, 15, { partial: true, missed: true })]))).toBeNull();
+  });
+});
 
 describe("fuel use", () => {
   test("needs two full tanks", () => {

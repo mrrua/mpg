@@ -1,5 +1,6 @@
 "use client";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatUnitPrice } from "@/lib/units";
 
 /** Slot 1 to 8. A vehicle or category keeps its slot whatever the filters are. */
 export type Series = { key: string; name: string; slot: number };
@@ -13,8 +14,7 @@ function format(value: number, kind: Kind, currency: string, axis = false) {
   if (kind === "number") return value.toLocaleString("en-US", { maximumFractionDigits: axis ? 0 : 1 });
   const money = { style: "currency", currency } as const;
   if (kind === "money") return value.toLocaleString("en-US", axis ? { ...money, maximumFractionDigits: 0, notation: Math.abs(value) >= 10000 ? "compact" : "standard" } : money);
-  const digits = new Intl.NumberFormat("en-US", money).resolvedOptions().maximumFractionDigits! + (axis ? 0 : 1);
-  return value.toLocaleString("en-US", { ...money, minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return formatUnitPrice(value, { currency }, { short: axis });
 }
 const label = (x: number, by: "month" | "day") =>
   new Date(x).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", year: "numeric", ...(by === "day" ? { day: "numeric" } : {}) });
@@ -48,7 +48,7 @@ function Legend({ series, line }: { series: Series[]; line?: boolean }) {
     <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-2">
-          <span className={line ? "h-0.5 w-4" : "size-2.5 rounded-xs"} style={{ background: color(s.slot) }} />{s.name}
+          <span className={line ? "h-1 w-4 rounded-full" : "size-3 rounded-[4px]"} style={{ background: color(s.slot) }} />{s.name}
         </li>
       ))}
     </ul>
@@ -84,7 +84,7 @@ export function TrendChart(p: Props) {
           <YAxis width={56} axisLine={false} domain={p.kind === "number" ? ["auto", "auto"] : [0, "auto"]} tickFormatter={(v) => format(v, p.kind, p.currency, true)} {...axis} />
           <Tooltip content={(t) => <Tip active={t.active} label={t.label} payload={t.payload} p={p} />} cursor={{ stroke: "var(--field)" }} />
           {p.series.map((s) => (
-            <Line key={s.key} dataKey={s.key} stroke={color(s.slot)} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" connectNulls isAnimationActive={false}
+            <Line key={s.key} dataKey={s.key} stroke={color(s.slot)} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" connectNulls isAnimationActive={false}
               dot={p.rows.length <= 24 ? { r: 4, fill: color(s.slot), stroke: "var(--surface)", strokeWidth: 2 } : false}
               activeDot={{ r: 5, fill: color(s.slot), stroke: "var(--surface)", strokeWidth: 2 }} />
           ))}
@@ -105,7 +105,7 @@ export function StackChart(p: Props) {
           <XAxis dataKey="x" tickFormatter={(x) => label(x, "month")} minTickGap={24} {...axis} />
           <YAxis width={56} axisLine={false} tickFormatter={(v) => format(v, p.kind, p.currency, true)} {...axis} />
           <Tooltip content={(t) => <Tip active={t.active} label={t.label} payload={t.payload} p={p} />} cursor={{ fill: "var(--line)", opacity: 0.4 }} />
-          {p.series.map((s) => <Bar key={s.key} dataKey={s.key} stackId="all" fill={color(s.slot)} stroke="var(--surface)" strokeWidth={1} maxBarSize={24} isAnimationActive={false} />)}
+          {p.series.map((s) => <Bar key={s.key} dataKey={s.key} stackId="all" fill={color(s.slot)} stroke="var(--surface)" strokeWidth={1} maxBarSize={36} isAnimationActive={false} />)}
         </BarChart>
       </ResponsiveContainer>
       <Table p={p} />

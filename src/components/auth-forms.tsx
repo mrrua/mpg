@@ -55,7 +55,7 @@ export function LoginForm({ notice }: { notice?: string }) {
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       <ErrorNote>{error}</ErrorNote>
-      <Submit className="btn btn-main w-full" pending={pending} busy="Logging in">Log in</Submit>
+      <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Logging in">Log in</Submit>
       <p className="flex flex-wrap justify-between gap-3">
         <Link className="link link-tap" href="/signup">Create an account</Link>
         <Link className="link link-tap" href="/forgot">Forgot your password?</Link>
@@ -83,7 +83,7 @@ export function SignupForm({ confirmEmail }: { confirmEmail: boolean }) {
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
-      <Submit className="btn btn-main w-full" pending={pending} busy="Creating account">Create account</Submit>
+      <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Creating account">Create account</Submit>
       <p>Already have one? <Link className="link link-tap" href="/login">Log in</Link></p>
     </form>
   );
@@ -102,7 +102,7 @@ export function ForgotForm() {
       <p>Enter your email and we’ll send you a link to choose a new one.</p>
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <ErrorNote>{error}</ErrorNote>
-      <Submit className="btn btn-main w-full" pending={pending} busy="Sending">Send reset link</Submit>
+      <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Sending">Send reset link</Submit>
       <p><Link className="link link-tap" href="/login">Back to log in</Link></p>
     </form>
   );
@@ -115,7 +115,7 @@ export function ResetForm({ token }: { token: string }) {
     <div className="space-y-5">
       <h1>Password changed</h1>
       <p>You’ve been logged out everywhere. Log in with the new password.</p>
-      <Link className="btn btn-main w-full" href="/login">Log in</Link>
+      <Link className="btn btn-main min-h-14 w-full text-lg" href="/login">Log in</Link>
     </div>
   );
   return (
@@ -126,7 +126,7 @@ export function ResetForm({ token }: { token: string }) {
       <h1>Choose a new password</h1>
       <Field label="New password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
-      <Submit className="btn btn-main w-full" pending={pending} busy="Changing password">Change password</Submit>
+      <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Changing password">Change password</Submit>
     </form>
   );
 }

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import { BackLink } from "@/components/chrome";
+import Link from "next/link";
+import { Car } from "@/components/car";
 import { EventForm } from "@/components/event-form";
+import { FormHead } from "@/components/form-head";
 import { formCategories, formUnits } from "@/lib/event-form-props";
-import { readings } from "@/lib/metrics";
+import { openTank, readings } from "@/lib/metrics";
 import { vehiclePage } from "@/lib/pages";
-import { eventsFor, getCategories } from "@/lib/store";
+import { garageFor, getCategories } from "@/lib/store";
 import { formatDistance } from "@/lib/units";
 
 const TITLES = { fuel: "Add fill-up", service: "Add service", expense: "Add other cost" };
+const TYPES = [["fuel", "Fill-up"], ["service", "Service"], ["expense", "Other cost"]] as const;
 export const metadata: Metadata = { title: "Add entry" };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ type?: string }> }) {
@@ -15,13 +18,29 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const asked = (await searchParams).type;
   const type = asked === "service" || asked === "expense" ? asked : "fuel";
   const categories = formCategories(getCategories(user.id), type);
-  const last = readings({ ...vehicle, events: eventsFor(user.id, vehicle.id).map((e) => ({ ...e, items: [] })) }).at(-1)!;
+  const garage = garageFor(user.id);
+  const v = garage.find((g) => g.id === vehicle.id)!;
+  const cars = garage.filter((g) => !g.archived || g.id === v.id);
   return (
     <>
-      <BackLink href={`/vehicles/${vehicle.id}`}>{vehicle.name}</BackLink>
-      <h1>{TITLES[type]}</h1>
+      <FormHead v={vehicle} title={TITLES[type]} />
+      {cars.length > 1 && (
+        <nav aria-label="Vehicle" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {cars.map((c) => (
+            <Link key={c.id} href={`/vehicles/${c.id}/events/new?type=${type}`} replace aria-current={c.id === v.id ? "true" : undefined}
+              className="flex min-h-12 max-w-56 flex-none items-center gap-2.5 rounded-2xl bg-surface py-1.5 pr-4 pl-2 font-semibold aria-[current]:bg-ink aria-[current]:text-on-ink">
+              <span data-paint={c.paint} className="painted grid h-9 w-14 flex-none place-items-center rounded-[10px] px-1"><Car body={c.body} paint={c.paint} className="w-full" /></span>
+              <span className="truncate">{c.name}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      <nav aria-label="Entry type" className="segment mt-3 lg:max-w-[calc(60%-0.5rem)]">
+        {TYPES.map(([t, label]) => <Link key={t} href={`/vehicles/${v.id}/events/new?type=${t}`} replace aria-current={t === type ? "true" : undefined}>{label}</Link>)}
+      </nav>
       <EventForm
-        key={type} vehicleId={vehicle.id} eventId={null} units={formUnits(prefs)} categories={categories} lastOdometer={formatDistance(last.odometer, prefs)}
+        key={`${v.id}-${type}`} vehicleId={v.id} eventId={null} units={formUnits(prefs)} categories={categories}
+        lastOdometer={formatDistance(readings(v.metric).at(-1)!.odometer, prefs)} tank={openTank(v.metric)} prefs={prefs}
         initial={{
           type, date: "", odometer: "", vendor: "", notes: "", volume: "", fullTank: true, missedPrevious: false,
           items: [{ categoryId: type === "fuel" ? "fuel" : categories[0].id, description: "", cost: "" }],

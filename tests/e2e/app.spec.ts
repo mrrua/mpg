@@ -12,12 +12,13 @@ async function mailLink(to: string, subject: RegExp): Promise<string> {
   return link;
 }
 
-async function fillUp(page: Page, date: string, odometer: string, amount: string, price: string) {
+async function fillUp(page: Page, date: string, odometer: string, amount: string, price: string, tank?: string) {
   await page.getByRole("link", { name: "Add fill-up" }).click();
   await page.getByLabel("Date").fill(date);
   await page.getByLabel("Odometer").fill(odometer);
   await page.getByLabel("Amount").fill(amount);
   await page.getByLabel("Price/gal").fill(price);
+  if (tank) await expect(page.getByRole("complementary")).toContainText(tank);
   await page.getByRole("button", { name: "Save fill-up" }).click();
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
 }
@@ -32,9 +33,9 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await expect(page).toHaveURL(/login/);
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Know what each mile costs");
-    await expect(page.getByRole("status")).toHaveText("$0.286");
+    await expect(page.getByRole("status")).toHaveText("28.6¢");
     await page.getByLabel("Insurance").uncheck();
-    await expect(page.getByRole("status")).toHaveText("$0.171");
+    await expect(page.getByRole("status")).toHaveText("17.1¢");
     await page.getByRole("link", { name: "Create an account" }).first().click();
     await page.getByLabel("Name").fill("Test Driver");
     await page.getByLabel("Email").fill(email);
@@ -51,6 +52,8 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByRole("link", { name: "Add a vehicle" }).click();
     await expect(page.getByLabel("On this date")).not.toHaveValue("");
     await page.getByLabel("Name").fill("Wagon");
+    await page.getByRole("radio", { name: "Station wagon" }).check();
+    await page.getByRole("radio", { name: "Green" }).check();
     await page.getByLabel("Year").fill("2019");
     await page.getByLabel("Make").fill("Subaru");
     await page.getByLabel("Model").fill("Outback");
@@ -63,7 +66,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
   await test.step("log three fill-ups and a service", async () => {
     await fillUp(page, "2026-01-10", "50,300", "10", "3.00");
     await fillUp(page, "2026-02-10", "50,600", "10", "3.20");
-    await fillUp(page, "2026-03-10", "51,000", "12.5", "3.04");
+    await fillUp(page, "2026-03-10", "51,000", "12.5", "3.04", "32.0");
     await page.getByRole("link", { name: "Add service" }).click();
     await page.getByLabel("Date").fill("2026-02-20");
     await page.getByLabel("Description").fill("Oil change");
@@ -74,7 +77,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByLabel("Cost").nth(1).fill("240");
     await page.getByRole("button", { name: "Save service" }).click();
     // 30 + 32 + 38 fuel, 300 service: $400 over 1,000 miles. Last tank 400 mi on 12.5 gal.
-    await expect(page.getByTestId("cost-per")).toHaveText("$0.400");
+    await expect(page.getByTestId("cost-per")).toHaveText("40.0¢");
     await expect(page.getByText("32.0 MPG").first()).toBeVisible();
     await expect(page.getByText("31.1 MPG")).toBeVisible();
   });
@@ -93,21 +96,21 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
 
   await test.step("filters change the cost per mile", async () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Reports" }).click();
-    await expect(page.getByTestId("report-cost")).toHaveText("$0.400");
+    await expect(page.getByTestId("report-cost")).toHaveText("40.0¢");
     await page.getByText(/^Costs:/).click();
     await page.getByLabel("Tires").uncheck();
-    await expect(page.getByTestId("report-cost")).toHaveText("$0.160");
+    await expect(page.getByTestId("report-cost")).toHaveText("16.0¢");
     await page.getByLabel("Maintenance").uncheck();
-    await expect(page.getByTestId("report-cost")).toHaveText("$0.100");
+    await expect(page.getByTestId("report-cost")).toHaveText("10.0¢");
     await page.reload();
-    await expect(page.getByTestId("report-cost")).toHaveText("$0.100");
+    await expect(page.getByTestId("report-cost")).toHaveText("10.0¢");
     const csv = await page.request.get("/api/export" + new URL(page.url()).search);
     expect((await csv.text()).trim().split("\n")).toHaveLength(4);
   });
 
   await test.step("import a CSV, then undo it", async () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Garage" }).click();
-    await page.getByRole("link", { name: "View history for Wagon" }).click();
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
     await page.getByRole("link", { name: "Import a CSV" }).click();
     await page.getByLabel("CSV file").setInputFiles("tests/fixtures/history.csv");
     await expect(page.getByText("3 ready")).toBeVisible();
@@ -126,12 +129,12 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
 
   await test.step("edit and delete an entry", async () => {
     await page.goto("/garage");
-    await page.getByRole("link", { name: "View history for Wagon" }).click();
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
     await page.getByRole("link", { name: /Oil change, Two tires/ }).click();
     await expect(page.getByLabel("Cost").nth(1)).toHaveValue("240");
     await page.getByRole("button", { name: "Delete entry" }).click();
     await page.getByRole("button", { name: "Delete it" }).click();
-    await expect(page.getByTestId("cost-per")).toHaveText("$0.100");
+    await expect(page.getByTestId("cost-per")).toHaveText("10.0¢");
   });
 
   await test.step("units convert", async () => {
@@ -142,7 +145,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.goto("/garage");
     await expect(page.getByText("7.4 L/100 km")).toBeVisible();
-    await expect(page.getByText("$0.062")).toBeVisible();
+    await expect(page.getByText("6.2¢")).toBeVisible();
   });
 
   await test.step("reset the password", async () => {
