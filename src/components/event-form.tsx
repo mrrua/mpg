@@ -136,7 +136,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
       </div>
 
       {isFuel && !eventId && (
-        <aside className="inked mt-4 rounded-[20px] p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:p-7" aria-live="polite">
+        <aside className="inked glass-dark mt-4 rounded-[20px] p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:p-7" aria-live="polite">
           <h2>This tank</h2>
           {live ? (
             <dl className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-4 lg:block lg:space-y-6">
@@ -172,7 +172,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           </div>
         )
         : <ErrorNote>{problem?.error}</ErrorNote>}
-      <div className="z-10 flex gap-3 bg-page max-sm:sticky max-sm:bottom-0 max-sm:-mx-4 max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="glass z-10 flex gap-2 rounded-[22px] p-2 max-sm:sticky max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
         <Link className="btn min-h-14" href={back}>Cancel</Link>
       </div>

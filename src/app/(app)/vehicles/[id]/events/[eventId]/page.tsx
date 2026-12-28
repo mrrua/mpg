@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
           items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: moneyInput(i.cost) })),
         }}
       />
-      <div className="mt-8">
+      <div className="panel mt-4 p-5 sm:p-7 lg:max-w-3xl">
         <ConfirmButton label="Delete entry" confirm="Delete it" question="Delete this entry? This can’t be undone." action={deleteEvent.bind(null, vehicle.id, e.id)} after={`/vehicles/${vehicle.id}`} />
       </div>
     </>

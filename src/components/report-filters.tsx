@@ -48,7 +48,7 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
         {label}: {chosen.length === all.length ? "all" : `${chosen.length} of ${all.length}`}
         <svg viewBox="0 0 12 12" className="size-3 flex-none transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 4l4 4 4-4" /></svg>
       </summary>
-      <div className="panel absolute inset-x-0 z-10 mt-2 max-h-[min(34rem,60vh)] overflow-y-auto overscroll-contain px-4 py-3 shadow-lg sm:right-auto sm:max-h-[min(34rem,70vh)] sm:w-72">
+      <div className="glass rounded-[20px] [--clear:86%] absolute inset-x-0 z-10 mt-2 max-h-[min(34rem,60vh)] overflow-y-auto overscroll-contain px-4 py-3 sm:right-auto sm:max-h-[min(34rem,70vh)] sm:w-72">
         <div className="flex gap-5">
           <button type="button" className="link min-h-11" onClick={() => apply({ [key]: all.map((o) => o.id).join(",") })}>All</button>
           <button type="button" className="link min-h-11" onClick={() => apply({ [key]: "" })}>None</button>

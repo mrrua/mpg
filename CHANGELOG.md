@@ -2,6 +2,13 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.3.1 (2026-12-27)
+
+- The bars, report filters and chart pop-ups are tinted glass, and pick up the colors behind them
+- Adding or editing an entry, editing a vehicle and importing fill the screen with that vehicle's paint, so it's clear which one you're working on
+- The top bar stays in view on computers, and the save button stays in reach while you log on a phone
+- The glass turns solid if your device is set to reduce transparency, where the browser supports it
+
 ## 0.3.0 (2026-12-27)
 
 - A new look for the whole app, on phones and computers, in light and dark

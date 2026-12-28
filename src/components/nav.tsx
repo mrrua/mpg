@@ -17,15 +17,18 @@ export function Nav() {
   const here = path.match(/^\/vehicles\/(?!new$)([^/]+)/)?.[1];
   const logging = /\/events\//.test(path);
   return (
-    <div className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pointer-events-none sm:static sm:mx-auto sm:max-w-6xl sm:gap-6 sm:px-6 sm:py-4 ${logging ? "max-sm:hidden" : ""}`}>
-      <Brand href="/garage" className="max-sm:hidden" />
-      <nav aria-label="Main" className="pointer-events-auto flex flex-1 gap-1 rounded-[22px] bg-surface p-1.5 max-sm:shadow-[0_6px_24px_rgb(0_0_0/0.22)] sm:flex-none sm:rounded-2xl sm:p-1">
+    <div className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pointer-events-none sm:sticky sm:inset-x-auto sm:top-3 sm:bottom-auto sm:mx-auto sm:mt-3 sm:w-[calc(100%-3rem)] sm:max-w-[69rem] sm:gap-5 sm:p-0 ${logging ? "max-sm:hidden" : ""}`}>
+      {/* On a computer this is one bar. On a phone only the tabs sit on glass, with the button beside them. */}
+      <span className="glass absolute inset-0 rounded-[22px] max-sm:hidden" aria-hidden />
+      <Brand href="/garage" className="relative max-sm:hidden sm:pl-6" />
+      <nav aria-label="Main" className="pointer-events-auto relative flex flex-1 gap-1 rounded-[24px] p-1.5 sm:flex-none">
+        <span className="glass absolute inset-0 rounded-[inherit] sm:hidden" aria-hidden />
         {TABS.map((t) => {
           const on = path.startsWith(t.href) || (t.also && path.startsWith(t.also));
           return (
             <Link
               key={t.href} href={t.href} aria-current={on ? "page" : undefined}
-              className={`relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold sm:min-h-10 sm:flex-none sm:flex-row sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[0.9375rem] ${on ? "bg-ink text-on-ink" : "text-muted hover:text-ink"}`}
+              className={`relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold sm:min-h-10 sm:flex-none sm:flex-row sm:gap-2 sm:rounded-xl sm:px-4 sm:text-[0.9375rem] ${on ? "bg-ink/12 text-ink" : "text-ink/80 hover:bg-ink/6 hover:text-ink"}`}
             >
               <Icon name={t.icon} />
               {t.label}
@@ -35,7 +38,7 @@ export function Nav() {
         })}
       </nav>
       {!logging && (
-        <Link href={here ? `/vehicles/${here}/events/new` : "/log"} className="btn btn-main pointer-events-auto max-sm:size-[3.75rem] max-sm:rounded-[22px] max-sm:p-0 max-sm:shadow-[0_6px_24px_rgb(0_0_0/0.3)] sm:ml-auto">
+        <Link href={here ? `/vehicles/${here}/events/new` : "/log"} className="btn btn-main pointer-events-auto max-sm:size-[3.75rem] max-sm:rounded-[24px] max-sm:p-0 max-sm:shadow-[0_6px_24px_rgb(0_0_0/0.3)] sm:mr-1.5 sm:ml-auto sm:min-h-11">
           <Icon name="plus" className="size-7 sm:size-5" /><span className="max-sm:sr-only">Log an entry</span>
           <LinkHint />
         </Link>

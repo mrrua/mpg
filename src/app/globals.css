@@ -11,6 +11,7 @@
   --line: #dee2e8;
   --field: #868e99;
   --focus: #1b50c8;
+  --rim: rgb(255 255 255 / 0.55);
   --danger: #b3261e;
   --on-danger: #ffffff;
   --warn-bg: #ffe9b0;
@@ -29,6 +30,7 @@
     --line: #2b3038;
     --field: #707985;
     --focus: #8bb4ff;
+    --rim: rgb(255 255 255 / 0.12);
     --danger: #ff8a80;
     --on-danger: #3b0906;
     --warn-bg: #43350d;
@@ -90,6 +92,30 @@
   a.painted:focus-visible { outline-color: var(--focus); }
   .inked { background: #14161a; color: #fff; --muted: #b4bcc7; --line: #343a43; --surface: #14161a; }
   .inked :focus-visible { outline-color: #fff; }
+
+  /* Glass is for what floats: bars, menus and, over a page filled with the car's paint, the forms.
+   * Quiet text gets stronger on it, because anything can be passing underneath. */
+  .glass, main:has(> .paint-page, form > .paint-page) .panel {
+    --muted: #3d444e; --field: #6b737e; --line: rgb(20 22 26 / 0.14); --sunken: rgb(255 255 255 / 0.55);
+    background: color-mix(in srgb, var(--surface) var(--clear, 80%), transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
+    box-shadow: inset 0 0 0 1px var(--rim), inset 0 1.5px 0 var(--rim), 0 10px 30px rgb(0 0 0 / 0.14);
+  }
+  .glass { color: var(--ink); }
+  .glass-dark {
+    background: rgb(20 22 26 / 0.8); -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1.5px 0 rgb(255 255 255 / 0.16), 0 10px 30px rgb(0 0 0 / 0.14);
+  }
+  /* On a phone the car being edited stays on top, and the form passes under its paint. */
+  @media (max-width: 639px) {
+    .glass-paint { background: color-mix(in srgb, var(--paint) 82%, transparent); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+  }
+  @media (prefers-color-scheme: dark) {
+    .glass, main:has(> .paint-page, form > .paint-page) .panel { --muted: #d3dae3; --field: #98a1ad; --line: rgb(255 255 255 / 0.16); --sunken: rgb(255 255 255 / 0.09); }
+  }
+  /* Behind a form, the whole screen takes the car's paint. */
+  .paint-page { position: fixed; inset: 0; z-index: -1; background: var(--paint); transition: background-color 300ms; }
+  main:has(> .paint-page, form > .paint-page) p.note-error { background: var(--surface); border-radius: 12px; padding: 0.75rem 1rem; }
 
   .btn {
     position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem;
@@ -157,7 +183,7 @@
   .tile-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
   /* One choice out of a few, side by side. */
-  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.25rem; border-radius: 14px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.25rem; border-radius: 15px; }
   .segment > * { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 11px; font-weight: 650; text-align: center; line-height: 1.15; }
   .segment > :hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
   .segment > [aria-current] { background: var(--ink); color: var(--on-ink); }
@@ -179,6 +205,18 @@
 ::view-transition-group(.car) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
 ::view-transition-group(.field) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+
+/* Asked for less see-through, or can't blur: the same shapes, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .panel { --clear: 100%; }
+  .glass-dark { background: #14161a; }
+  .glass-paint { background: var(--paint); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .panel { --clear: 100%; }
+  .glass-dark { background: #14161a; }
+  .glass-paint { background: var(--paint); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; }

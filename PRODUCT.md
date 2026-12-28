@@ -42,7 +42,7 @@ Known for fast, simple logging: few fields and a quick entry at the pump. On a f
 
 - The name is **mpg**, in lowercase.
 - Wording is plain and short: everyday language, no marketing talk.
-- Each vehicle's paint color and shape are its identity: they fill its card, page header and logging screen, and set its chart color where one is free. Everything around them stays neutral. Lettering is Archivo, wide and heavy for the numbers that matter.
+- Each vehicle's paint color and shape are its identity: they fill its card, page header and logging screen, and set its chart color where one is free. Everything around them stays neutral. Bars, menus and forms are tinted glass, like iOS: forms sit over a page filled with the paint. Records and charts stay on solid panels so they read easily. Lettering is Archivo, wide and heavy for the numbers that matter.
 
 ## Evidence on Hand
 

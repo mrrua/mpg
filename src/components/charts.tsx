@@ -29,7 +29,7 @@ function Tip({ active, label: x, payload, p }: { active?: boolean; label?: unkno
   });
   if (!shown.length) return null;
   return (
-    <div className="panel px-3 py-2 text-sm shadow-lg">
+    <div className="glass rounded-2xl px-3 py-2 text-sm">
       <p className="text-muted">{label(Number(x), p.x)}</p>
       {shown.map((s) => (
         <p key={s.key} className="flex items-center gap-2">

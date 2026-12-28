@@ -21,7 +21,8 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
       const r = await save(() => saveVehicle(id, v));
       if (r) router.push(`/vehicles/${r.id}`);
     }}>
-      <div data-paint={v.paint} className="painted sticky top-0 z-10 -mx-4 -mt-5 overflow-hidden rounded-b-[28px] px-5 pt-3 pb-4 transition-colors duration-300 sm:static sm:mx-0 sm:mt-0 sm:rounded-[28px] sm:px-8 sm:pt-4 sm:pb-8 lg:sticky lg:top-6">
+      <div data-paint={v.paint} className="paint-page" aria-hidden />
+      <div data-paint={v.paint} className="painted glass-paint sticky top-0 z-10 -mx-4 -mt-5 px-5 pt-3 pb-3 sm:static sm:mx-0 sm:mt-0 sm:px-3 sm:pt-0 lg:sticky lg:top-24">
         <BackLink href={id ? `/vehicles/${id}` : "/garage"}>{id ? initial.name : "Garage"}</BackLink>
         <div className="flex items-end justify-between gap-4 lg:block">
           <h1 className="mt-1 sm:text-4xl">{id ? "Edit vehicle" : "Add a vehicle"}</h1>
