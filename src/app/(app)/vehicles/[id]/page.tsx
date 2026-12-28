@@ -4,6 +4,7 @@ import { CarArt } from "@/components/car-art";
 import { TrendChart } from "@/components/charts";
 import { BackLink, LinkHint } from "@/components/chrome";
 import { EntryRow, entryTotal } from "@/components/entry-list";
+import { Figure } from "@/components/figure";
 import { Icon } from "@/components/icons";
 import { MileBar } from "@/components/mile-bar";
 import { breakdown } from "@/lib/breakdown";
@@ -57,7 +58,7 @@ export default async function VehiclePage({ params, searchParams }: Props) {
             <p className="mt-1.5 text-lg">{[[v.year, v.make, v.model].filter(Boolean).join(" "), v.plate, v.archived && "Archived"].filter(Boolean).join(", ")}</p>
             {s.costPer ? (
               <div className="mt-7">
-                <p className="figure text-8xl sm:text-9xl" data-testid="cost-per">{s.costPer}</p>
+                <Figure className="[--max:6rem] sm:[--max:8rem]" data-testid="cost-per">{s.costPer}</Figure>
                 <p className="mt-3 text-lg font-semibold">per {word}, all in</p>
               </div>
             ) : <p className="mt-6 max-w-sm text-xl leading-snug font-bold">Add entries with odometer readings to see what each {word} costs</p>}

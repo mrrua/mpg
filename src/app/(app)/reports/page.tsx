@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { StackChart, TrendChart, type Series } from "@/components/charts";
 import { Car } from "@/components/car";
+import { Figure } from "@/components/figure";
 import { MileBar } from "@/components/mile-bar";
 import { ReportFilters } from "@/components/report-filters";
 import { requireUser } from "@/lib/auth";
@@ -60,7 +61,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const vehicleSeries = (has: (r: (typeof rows)[number]) => boolean): Series[] => drawn.filter(has).map(({ v }) => ({ key: v.id, name: v.name, slot: v.slot }));
 
   const months = monthsIn(metrics, range);
-  const running = new Map(drawn.map((r) => [r.v.id, runningCostPerMetre(r.v.metric, range, included, months)]));
+  const running = new Map(drawn.map((r) => {
+    // Before the first cost there's nothing to show. A line along zero would say those miles were free.
+    const list = runningCostPerMetre(r.v.metric, range, included, months);
+    const first = list.findIndex((x) => x);
+    return [r.v.id, list.map((x, i) => (first < 0 || i < first ? null : x))];
+  }));
   const costRows = months.map((m, i) => ({
     x: time(`${m}-01`),
     ...Object.fromEntries([...running].map(([id, list]) => [id, list[i] === null ? null : costPerDistance(list[i]!, prefs.distanceUnit)])),
@@ -68,16 +74,22 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
   const byDate = new Map<string, Record<string, number>>();
   for (const r of drawn)
-    for (const s of r.segments) byDate.set(s.date, { ...byDate.get(s.date), [r.v.id]: efficiencyValue(s.distance, s.volume, prefs) });
+    for (const { date } of r.segments) {
+      // Two tanks finished on one day, as on a long trip, are averaged by distance and fuel.
+      const day = r.segments.filter((s) => s.date === date);
+      const sum = (key: "distance" | "volume") => day.reduce((n, s) => n + s[key], 0);
+      byDate.set(date, { ...byDate.get(date), [r.v.id]: efficiencyValue(sum("distance"), sum("volume"), prefs) });
+    }
   const fuelRows = [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([d, values]) => ({ x: time(d), ...values }));
 
   // The first seven categories get their own color. The rest share the last one.
   const catSlots = categorySlots(cats);
   const slotOf = new Map(cats.map((c) => [c.id, catSlots.get(c.id)! < SLOTS ? c.id : "rest"]));
   const spend = spendByCategory(metrics, range, included);
+  const rest = cats.filter((c) => slotOf.get(c.id) === "rest" && spend.has(c.id)).map((c) => c.name);
   const spendSeries: Series[] = [
     ...cats.slice(0, SLOTS - 1).map((c) => ({ key: c.id, name: c.name, slot: catSlots.get(c.id)! })),
-    { key: "rest", name: "Everything else", slot: SLOTS },
+    { key: "rest", name: rest.length > 2 ? "Everything else" : rest.join(" and "), slot: SLOTS },
   ].filter((s) => [...spend.keys()].some((id) => slotOf.get(id) === s.key));
   const monthRows = spendByMonth(metrics, range, included, months).map((m, i) => {
     const row: Record<string, number> = {};
@@ -107,10 +119,17 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <ReportFilters filters={filters} vehicles={garage.map((v) => ({ id: v.id, name: v.name }))} categories={cats.map((c) => ({ id: c.id, name: c.name }))}>
         <div className="mb-4 grid gap-4 sm:mb-5 sm:gap-5 lg:grid-cols-2">
           <dl className="inked flex flex-col justify-between gap-8 rounded-[28px] p-6 sm:p-8">
-            <div className="flex flex-col-reverse justify-end gap-3">
-              <dt className="text-lg font-semibold">per {word}{costShown && <span className="font-normal text-muted">, counting what you chose</span>}</dt>
-              <dd className={costShown ? "figure text-7xl sm:text-8xl" : "text-3xl font-bold"} data-testid="report-cost">{pick ?? perUnit(cost, distance) ?? "Not enough data"}</dd>
-            </div>
+            {costShown ? (
+              <div className="flex flex-col-reverse justify-end gap-3">
+                <dt className="text-lg font-semibold">per {word}<span className="font-normal text-muted">, counting what you chose</span></dt>
+                <dd><Figure className="[--max:4.5rem] sm:[--max:6rem]" data-testid="report-cost">{perUnit(cost, distance)!}</Figure></dd>
+              </div>
+            ) : (
+              <div>
+                <dt className="text-lg text-muted">Cost per {word}</dt>
+                <dd className="mt-1 text-3xl leading-tight font-bold text-balance" data-testid="report-cost">{pick ?? "Not enough data"}</dd>
+              </div>
+            )}
             <div className="flex flex-wrap gap-x-8 gap-y-4 border-t border-line pt-5">
               <Stat label="Driven" value={formatDistance(distance, prefs)} />
               <Stat label="Spent" value={formatMoney(cost, prefs, { whole: true })} />

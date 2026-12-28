@@ -20,6 +20,7 @@ const label = (x: number, by: "month" | "day") =>
   new Date(x).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", year: "numeric", ...(by === "day" ? { day: "numeric" } : {}) });
 
 const axis = { stroke: "var(--line)", tick: { fill: "var(--muted)", fontSize: 13 }, tickLine: false } as const;
+const xAxis = { ...axis, tickMargin: 8, height: 36 } as const;
 
 function Tip({ active, label: x, payload, p }: { active?: boolean; label?: unknown; payload?: readonly { dataKey?: unknown; value?: unknown }[]; p: Props }) {
   if (!active || !payload?.length) return null;
@@ -63,8 +64,8 @@ function Table({ p }: { p: Props }) {
         <table className="table table-flush">
           <thead><tr><th>{p.x === "month" ? "Month" : "Date"}</th>{p.series.map((s) => <th key={s.key} className="r">{s.name}</th>)}</tr></thead>
           <tbody>
-            {p.rows.map((r) => (
-              <tr key={r.x}><td className="whitespace-nowrap">{label(r.x, p.x)}</td>{p.series.map((s) => <td key={s.key} className="r">{r[s.key] == null ? "–" : format(r[s.key]!, p.kind, p.currency)}</td>)}</tr>
+            {p.rows.map((r, i) => (
+              <tr key={i}><td className="whitespace-nowrap">{label(r.x, p.x)}</td>{p.series.map((s) => <td key={s.key} className="r">{r[s.key] == null ? "–" : format(r[s.key]!, p.kind, p.currency)}</td>)}</tr>
             ))}
           </tbody>
         </table>
@@ -73,15 +74,32 @@ function Table({ p }: { p: Props }) {
   );
 }
 
+/** Fuel economy barely moves between tanks. The scale keeps a sensible height, so a small wobble looks small. */
+function scale(p: Props) {
+  if (p.kind !== "number") return { domain: [0, "auto"] as [number, "auto"] };
+  const all = p.rows.flatMap((r) => p.series.map((s) => r[s.key])).filter((v): v is number => typeof v === "number");
+  if (!all.length) return {};
+  const [lo, hi] = [Math.min(...all), Math.max(...all)];
+  const pad = Math.max(0, (Math.max(2, hi * 0.15) - (hi - lo)) / 2);
+  const step = Math.max(1, Math.ceil((hi - lo + pad * 2) / 4));
+  const from = Math.max(0, Math.floor((lo - pad) / step) * step);
+  const ticks = [from];
+  while (ticks.at(-1)! < hi + pad) ticks.push(ticks.at(-1)! + step);
+  return { domain: [from, ticks.at(-1)!], ticks };
+}
+
 export function TrendChart(p: Props) {
+  // Over a few months, month names would repeat along the bottom.
+  const close = p.x === "day" && p.rows.length > 0 && p.rows.at(-1)!.x - p.rows[0].x < 150 * 86_400_000;
+  const tick = (x: number) => (close ? new Date(x).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : label(x, "month"));
   return (
     <>
       <Legend series={p.series} line />
       <ResponsiveContainer width="100%" height={260}>
         <LineChart data={p.rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="x" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={(x) => label(x, "month")} minTickGap={36} {...axis} />
-          <YAxis width={56} axisLine={false} domain={p.kind === "number" ? ["auto", "auto"] : [0, "auto"]} tickFormatter={(v) => format(v, p.kind, p.currency, true)} {...axis} />
+          <XAxis dataKey="x" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={tick} minTickGap={36} {...xAxis} />
+          <YAxis width={56} axisLine={false} {...scale(p)} tickFormatter={(v) => format(v, p.kind, p.currency, true)} {...axis} />
           <Tooltip content={(t) => <Tip active={t.active} label={t.label} payload={t.payload} p={p} />} cursor={{ stroke: "var(--field)" }} />
           {p.series.map((s) => (
             <Line key={s.key} dataKey={s.key} stroke={color(s.slot)} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" connectNulls isAnimationActive={false}
@@ -102,7 +120,7 @@ export function StackChart(p: Props) {
       <ResponsiveContainer width="100%" height={260}>
         <BarChart data={p.rows} stackOffset="sign" margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis dataKey="x" tickFormatter={(x) => label(x, "month")} minTickGap={24} {...axis} />
+          <XAxis dataKey="x" tickFormatter={(x) => label(x, "month")} minTickGap={24} {...xAxis} />
           <YAxis width={56} axisLine={false} tickFormatter={(v) => format(v, p.kind, p.currency, true)} {...axis} />
           <Tooltip content={(t) => <Tip active={t.active} label={t.label} payload={t.payload} p={p} />} cursor={{ fill: "var(--line)", opacity: 0.4 }} />
           {p.series.map((s) => <Bar key={s.key} dataKey={s.key} stackId="all" fill={color(s.slot)} stroke="var(--surface)" strokeWidth={1} maxBarSize={36} isAnimationActive={false} />)}

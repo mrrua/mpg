@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { TrendChart } from "@/components/charts";
 import { Car } from "@/components/car";
 import { Hero } from "@/components/cost-demo";
+import { Version } from "@/components/version";
 import { currentUser } from "@/lib/auth";
 
 const title = "mpg | Know what each mile costs";
@@ -39,7 +40,7 @@ export default async function Home() {
         </div>
         <figure>
           <div className="overflow-hidden rounded-[28px] bg-surface">
-            <div data-paint="red" className="painted flex items-end justify-between gap-4 px-6 pt-5 pb-4">
+            <div data-paint="red" className="painted flex items-end justify-between gap-4 px-5 pt-5 pb-4">
               <p className="text-2xl font-extrabold tracking-tight">Work truck</p><Car body="pickup" paint="red" road className="w-40" />
             </div>
             <dl className="grid grid-cols-2 gap-3 p-5">
@@ -85,6 +86,7 @@ export default async function Home() {
           </div>
           <Car body="hatchback" paint="blue" road className="w-full" />
         </div>
+        <Version className="mx-auto max-w-6xl px-4 pb-8 sm:px-6" />
       </section>
     </main>
   );

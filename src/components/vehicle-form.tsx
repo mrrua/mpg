@@ -6,6 +6,7 @@ import { saveVehicle, type VehicleInput } from "@/lib/actions";
 import { BODIES, BODY_LABEL, PAINT_LABEL, PAINTS } from "@/lib/looks";
 import { Car } from "./car";
 import { BackLink } from "./chrome";
+import { announce } from "./saved-note";
 import { useToday } from "./use-today";
 import { ErrorNote, Field, Submit, useSave } from "./ui";
 
@@ -19,13 +20,15 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
     <form className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-5" onSubmit={async (e) => {
       e.preventDefault();
       const r = await save(() => saveVehicle(id, v));
-      if (r) router.push(`/vehicles/${r.id}`);
+      if (!r) return;
+      announce(id ? "Changes saved" : "Vehicle added");
+      router.push(`/vehicles/${r.id}`);
     }}>
       <div data-paint={v.paint} className="paint-page" aria-hidden />
       <div data-paint={v.paint} className="painted glass-paint sticky top-0 z-10 -mx-4 -mt-5 px-5 pt-3 pb-3 sm:static sm:mx-0 sm:mt-0 sm:px-3 sm:pt-0 lg:sticky lg:top-24">
         <BackLink href={id ? `/vehicles/${id}` : "/garage"}>{id ? initial.name : "Garage"}</BackLink>
         <div className="flex items-end justify-between gap-4 lg:block">
-          <h1 className="mt-1 sm:text-4xl">{id ? "Edit vehicle" : "Add a vehicle"}</h1>
+          <h1 className="mt-1 sm:text-5xl">{id ? "Edit vehicle" : "Add a vehicle"}</h1>
           <Car body={v.body} paint={v.paint} road className="w-36 flex-none sm:w-64 lg:mx-auto lg:mt-16 lg:mb-4 lg:w-full" />
         </div>
       </div>
@@ -60,7 +63,7 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
 
         <section className="panel space-y-5 p-5 sm:p-7">
           <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-            <Field label="Odometer when tracking starts" suffix={unit} inputMode="decimal" required {...bind("startOdometer")} />
+            <Field label="Starting odometer" suffix={unit} inputMode="decimal" required {...bind("startOdometer")} />
             <Field label="On this date" type="date" required {...bind("startDate")} />
           </div>
           <p className="-mt-2 text-sm text-muted">Bringing in older records? Use the date and reading of the earliest one.</p>
@@ -76,7 +79,7 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
         </section>
 
         <ErrorNote>{problem?.error}</ErrorNote>
-        <div className="flex gap-3">
+        <div className="glass save-bar">
           <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy={id ? "Saving" : "Adding"}>{id ? "Save vehicle" : "Add vehicle"}</Submit>
           <Link className="btn min-h-14" href={id ? `/vehicles/${id}` : "/garage"}>Cancel</Link>
         </div>

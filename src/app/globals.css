@@ -84,6 +84,8 @@
 @layer components {
   /* Numbers that matter are set wide and heavy, like the badge on a tailgate. */
   .figure { font-weight: 800; font-stretch: 122%; letter-spacing: -0.045em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+  /* --n is how many characters it has; each is about two thirds as wide as it is tall. */
+  .figure-fit { font-size: min(var(--max, 6rem), calc(100cqi / (var(--n) * 0.69))); white-space: nowrap; }
   .num { font-variant-numeric: tabular-nums; }
 
   .panel { background: var(--surface); border-radius: 20px; }
@@ -191,6 +193,13 @@
   .note-error { color: var(--danger); font-weight: 650; }
   .note-warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 14px; padding: 0.875rem 1rem; }
 
+  .saved-note { animation: saved-note 450ms cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes saved-note { from { transform: translateY(1.25rem) scale(0.96); opacity: 0; } }
+
+  /* Save and Cancel. On a phone they stay within reach while the form scrolls. */
+  .save-bar { z-index: 10; display: flex; gap: 0.5rem; padding: 0.5rem; border-radius: 22px; }
+  @media (max-width: 639px) { .save-bar { position: sticky; bottom: max(0.75rem, env(safe-area-inset-bottom)); } }
+
   .table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
   .table th { text-align: left; font-weight: 600; color: var(--muted); }
   .table th, .table td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -221,5 +230,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .saved-note { animation: none; }
   .link-hint.is-pending { animation: none; opacity: 0.12; }
 }

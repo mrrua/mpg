@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
+const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const mailFile = path.join(process.env.E2E_DATA!, "mail.jsonl");
 async function mailLink(to: string, subject: RegExp): Promise<string> {
   let link = "";
@@ -21,6 +22,7 @@ async function fillUp(page: Page, date: string, odometer: string, amount: string
   if (tank) await expect(page.getByRole("complementary")).toContainText(tank);
   await page.getByRole("button", { name: "Save fill-up" }).click();
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(page.getByTestId("saved")).toHaveText(tank ? `Fill-up saved: ${tank} MPG` : /^Fill-up saved/);
 }
 
 test("account, garage, entries, reports, import and undo", async ({ page }, info) => {
@@ -57,7 +59,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByLabel("Year").fill("2019");
     await page.getByLabel("Make").fill("Subaru");
     await page.getByLabel("Model").fill("Outback");
-    await page.getByLabel("Odometer when tracking starts").fill("50,000");
+    await page.getByLabel("Starting odometer").fill("50,000");
     await page.getByLabel("On this date").fill("2026-01-01");
     await page.getByRole("button", { name: "Add vehicle" }).click();
     await expect(page.getByRole("heading", { name: "Wagon" })).toBeVisible();
@@ -78,7 +80,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByRole("button", { name: "Save service" }).click();
     // 30 + 32 + 38 fuel, 300 service: $400 over 1,000 miles. Last tank 400 mi on 12.5 gal.
     await expect(page.getByTestId("cost-per")).toHaveText("40.0¢");
-    await expect(page.getByText("32.0 MPG").first()).toBeVisible();
+    await expect(page.getByText("32.0 MPG", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("31.1 MPG")).toBeVisible();
   });
 
@@ -131,7 +133,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.goto("/garage");
     await page.getByRole("link", { name: "Wagon", exact: true }).click();
     await page.getByRole("link", { name: /Oil change, Two tires/ }).click();
-    await expect(page.getByLabel("Cost").nth(1)).toHaveValue("240");
+    await expect(page.getByLabel("Cost").nth(1)).toHaveValue("240.00");
     await page.getByRole("button", { name: "Delete entry" }).click();
     await page.getByRole("button", { name: "Delete it" }).click();
     await expect(page.getByTestId("cost-per")).toHaveText("10.0¢");
@@ -143,6 +145,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByLabel("Fuel").selectOption("Liters");
     await page.getByRole("button", { name: "Save units" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByText(`mpg ${version}`)).toBeVisible();
     await page.goto("/garage");
     await expect(page.getByText("7.4 L/100 km")).toBeVisible();
     await expect(page.getByText("6.2¢")).toBeVisible();

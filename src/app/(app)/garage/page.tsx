@@ -5,6 +5,7 @@ import { CarArt } from "@/components/car-art";
 import { StackChart } from "@/components/charts";
 import { LinkHint } from "@/components/chrome";
 import { EntryRow } from "@/components/entry-list";
+import { Figure } from "@/components/figure";
 import { Icon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { chartSlots } from "@/lib/looks";
@@ -42,20 +43,20 @@ export default async function Garage() {
     const s = summarize(v.metric, filter, prefs);
     const details = [v.year, v.make, v.model].filter(Boolean).join(" ");
     return (
-      <li key={v.id} data-paint={v.paint} className={`painted relative flex flex-col overflow-hidden rounded-[28px] p-5 sm:p-7 ${single ? "md:grid md:grid-cols-[2fr_3fr] md:grid-rows-[auto_1fr] md:gap-x-10" : ""}`}>
+      <li key={v.id} data-paint={v.paint} className={`painted relative flex flex-col overflow-hidden rounded-[28px] p-5 sm:p-7 ${single ? "md:grid md:grid-cols-[2fr_3fr] md:grid-rows-[auto_1fr] md:gap-x-8 md:gap-y-6 lg:gap-x-10" : ""}`}>
         <div className="min-w-0">
           <h2 className="text-2xl break-words"><Link href={`/vehicles/${v.id}`} className="after:absolute after:inset-0 after:rounded-[28px]">{v.name}<LinkHint /></Link></h2>
           <p className="mt-1">{details || "\u00a0"}</p>
         </div>
         <div className={single ? "md:col-start-2 md:row-span-2 md:row-start-1 md:self-center" : ""}><CarArt v={v} className={`mx-auto my-4 w-full ${single ? "max-w-2xl" : "max-w-sm"}`} /></div>
-        <div className="@container mt-auto"><div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
+        <div className="mt-auto flex items-end justify-between gap-4">
+          <div className="min-w-0 flex-1">
             {s.costPer
-              ? <p><span className="figure block text-5xl @sm:text-6xl">{s.costPer}</span><span className="mt-2 block font-semibold">per {word}</span></p>
+              ? <p><Figure className="[--max:3.75rem]">{s.costPer}</Figure><span className="mt-2 block font-semibold">per {word}</span></p>
               : <p className="max-w-44 text-lg leading-snug font-bold">Log a few entries to see your cost per {word}</p>}
           </div>
           {!v.archived && <Link className="btn btn-paint z-1 flex-none" href={`/vehicles/${v.id}/events/new?type=fuel`} aria-label={`Add fill-up for ${v.name}`}><Icon name="fuel" />Fill-up<LinkHint /></Link>}
-        </div></div>
+        </div>
         <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3.5 font-semibold" style={{ borderColor: "color-mix(in srgb, var(--on-paint) 25%, transparent)" }}>
           <span>{s.lastEfficiency ? <>{s.lastEfficiency}<span className="font-normal"> last tank</span></> : "No fuel economy yet"}</span>
           <span className="num">{formatDistance(s.odometer, prefs)}</span>

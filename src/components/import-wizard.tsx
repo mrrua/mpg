@@ -101,7 +101,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing }: { vehic
 
           <section className="panel p-5 sm:p-7">
             <h2 className="mb-4">How the file is written</h2>
-            <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 items-end lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-4 items-end sm:grid-cols-2 lg:grid-cols-3">
               <Select label="Dates" {...pick("dateFormat")}>
                 <option value="mdy">Month/day/year</option><option value="dmy">Day/month/year</option><option value="ymd">Year-month-day</option>
               </Select>

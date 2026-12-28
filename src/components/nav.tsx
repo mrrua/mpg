@@ -16,8 +16,10 @@ export function Nav() {
   const path = usePathname();
   const here = path.match(/^\/vehicles\/(?!new$)([^/]+)/)?.[1];
   const logging = /\/events\//.test(path);
+  // A phone shows only the form and its own save bar.
+  const form = logging || /\/(new|edit)$/.test(path);
   return (
-    <div className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pointer-events-none sm:sticky sm:inset-x-auto sm:top-3 sm:bottom-auto sm:mx-auto sm:mt-3 sm:w-[calc(100%-3rem)] sm:max-w-[69rem] sm:gap-5 sm:p-0 ${logging ? "max-sm:hidden" : ""}`}>
+    <div className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pointer-events-none sm:sticky sm:inset-x-auto sm:top-3 sm:bottom-auto sm:mx-auto sm:mt-3 sm:w-[calc(100%-3rem)] sm:max-w-[69rem] sm:gap-5 sm:p-0 ${form ? "max-sm:hidden" : ""}`}>
       {/* On a computer this is one bar. On a phone only the tabs sit on glass, with the button beside them. */}
       <span className="glass absolute inset-0 rounded-[22px] max-sm:hidden" aria-hidden />
       <Brand href="/garage" className="relative max-sm:hidden sm:pl-6" />
@@ -38,7 +40,7 @@ export function Nav() {
         })}
       </nav>
       {!logging && (
-        <Link href={here ? `/vehicles/${here}/events/new` : "/log"} className="btn btn-main pointer-events-auto max-sm:size-[3.75rem] max-sm:rounded-[24px] max-sm:p-0 max-sm:shadow-[0_6px_24px_rgb(0_0_0/0.3)] sm:mr-1.5 sm:ml-auto sm:min-h-11">
+        <Link href={here ? `/vehicles/${here}/events/new` : "/log"} className="btn btn-main pointer-events-auto max-sm:size-[3.75rem] max-sm:rounded-[24px] max-sm:p-0 max-sm:shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.22),0_6px_24px_rgb(0_0_0/0.3)] sm:mr-1.5 sm:ml-auto sm:min-h-11">
           <Icon name="plus" className="size-7 sm:size-5" /><span className="max-sm:sr-only">Log an entry</span>
           <LinkHint />
         </Link>

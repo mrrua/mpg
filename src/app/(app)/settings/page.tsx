@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DeleteAccountForm, LogoutButton, PasswordForm } from "@/components/auth-forms";
 import { Categories, PrefsForm } from "@/components/settings-forms";
+import { Version } from "@/components/version";
 import { requireUser } from "@/lib/auth";
 import { getCategories, getPrefs } from "@/lib/store";
 
@@ -32,6 +33,7 @@ export default async function Settings() {
           <section className={PANEL}><h2 className="mb-4">Password</h2><PasswordForm /></section>
         </div>
       </div>
+      <Version className="mt-6 text-muted" />
     </>
   );
 }

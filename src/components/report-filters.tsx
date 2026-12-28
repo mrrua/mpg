@@ -44,7 +44,7 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
 
   const picker = (label: string, key: "v" | "c", all: Option[], chosen: string[]) => (
     <details name="report-filter" className={`group sm:relative ${vehicles.length > 1 ? "" : "max-sm:col-span-2"} max-[359px]:col-span-2`}>
-      <summary className="btn w-full list-none justify-between px-3 sm:w-auto [&::-webkit-details-marker]:hidden">
+      <summary className="btn min-h-[3.25rem] w-full list-none justify-between px-3 sm:w-auto [&::-webkit-details-marker]:hidden">
         {label}: {chosen.length === all.length ? "all" : `${chosen.length} of ${all.length}`}
         <svg viewBox="0 0 12 12" className="size-3 flex-none transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 4l4 4 4-4" /></svg>
       </summary>
@@ -61,7 +61,7 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
   return (
     <>
       <div ref={bar} className="relative mb-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
-        <div className="max-sm:col-span-2"><Select label="Dates" value={filters.preset} onChange={(e) => apply({ range: e.target.value, from: null, to: null })}>
+        <div className="max-sm:col-span-2"><Select label="Dates" className="input bg-surface" value={filters.preset} onChange={(e) => apply({ range: e.target.value, from: null, to: null })}>
           {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
         </Select></div>
         {filters.preset === "custom" && (

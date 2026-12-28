@@ -51,7 +51,10 @@ const CENTS = new Set(["USD", "CAD", "AUD", "NZD"]);
 /** Cost per mile. Under a dollar it reads as cents, which is how people talk about it: 28.6¢.
  * Other currencies get one more decimal than ordinary prices. */
 export function formatUnitPrice(value: number, p: { currency: string }, opts: { short?: boolean } = {}) {
-  if (CENTS.has(p.currency) && Math.abs(value) < 0.9995) return `${(value * 100).toFixed(opts.short ? 0 : 1)}¢`;
+  if (CENTS.has(p.currency) && Math.abs(value) < 0.9995) {
+    const cents = (value * 100).toFixed(1);
+    return `${opts.short ? cents.replace(/\.0$/, "") : cents}¢`;
+  }
   const money = { style: "currency", currency: p.currency } as const;
   const digits = new Intl.NumberFormat(LOCALE, money).resolvedOptions().maximumFractionDigits! + (opts.short ? 0 : 1);
   return new Intl.NumberFormat(LOCALE, { ...money, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);

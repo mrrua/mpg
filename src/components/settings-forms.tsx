@@ -33,9 +33,9 @@ export function Categories({ own, builtIn }: { own: { id: string; name: string }
     <div className="space-y-4">
       <p>Everyone has {new Intl.ListFormat("en-GB").format(builtIn)}. Add your own for anything else you want to track or filter by.</p>
       {own.length > 0 && <ul className="divide-y divide-line">{own.map((c) => <CategoryRow key={c.id} {...c} />)}</ul>}
-      <form className="flex max-w-md flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); if (await save(() => saveCategory(null, name))) setName(""); }}>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); if (await save(() => saveCategory(null, name))) setName(""); }}>
         <div className="min-w-40 flex-1"><Field label="New category" autoComplete="off" value={name} maxLength={40} required onChange={(e) => setName(e.target.value)} /></div>
-        <Submit className="btn" pending={pending} busy="Adding">Add category</Submit>
+        <Submit className="btn min-h-[3.25rem]" pending={pending} busy="Adding">Add category</Submit>
       </form>
       <ErrorNote>{problem?.error}</ErrorNote>
     </div>

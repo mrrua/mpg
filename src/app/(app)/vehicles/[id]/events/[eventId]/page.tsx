@@ -16,6 +16,9 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
   const { user, vehicle, prefs } = await vehiclePage(params);
   const { eventId } = await params;
   const e = eventsFor(user.id, vehicle.id).find((x) => x.id === eventId) ?? notFound();
+  // 712 reads as 712.00. A finer amount from an import keeps all its digits.
+  const { decimals } = formUnits(prefs);
+  const money = (milli: number) => { const full = moneyInput(milli); const short = Number(full).toFixed(decimals); return Number(short) === Number(full) ? short : full; };
   return (
     <>
       <FormHead v={vehicle} title={`Edit ${NAMES[e.type]}`} />
@@ -26,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
           odometer: e.odometer === null ? "" : distanceInput(e.odometer, prefs.distanceUnit),
           volume: e.fuel ? volumeInput(e.fuel.volume, prefs.volumeUnit) : "",
           fullTank: e.fuel?.fullTank ?? true, missedPrevious: e.fuel?.missedPrevious ?? false,
-          items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: moneyInput(i.cost) })),
+          items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: money(i.cost) })),
         }}
       />
       <div className="panel mt-4 p-5 sm:p-7 lg:max-w-3xl">

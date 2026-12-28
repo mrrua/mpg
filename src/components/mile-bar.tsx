@@ -7,7 +7,7 @@ export function MileBar({ parts, unit }: { parts: Part[]; unit: string }) {
       <div className="flex h-10 gap-0.5 overflow-hidden rounded-[10px]" aria-hidden>
         {parts.map((p) => <span key={p.key} style={{ width: `${p.share * 100}%`, background: `var(--s${p.slot})` }} className="min-w-1" />)}
       </div>
-      <ul className="mt-4 grid gap-x-8 gap-y-2.5 @xl:grid-cols-2">
+      <ul className={`mt-4 grid gap-x-8 gap-y-2.5 ${parts.length > 2 ? "@xl:grid-cols-2" : ""}`}>
         {parts.map((p) => (
           <li key={p.key} className="flex items-baseline gap-2.5">
             <span className="size-3 flex-none translate-y-px rounded-[4px]" style={{ background: `var(--s${p.slot})` }} />

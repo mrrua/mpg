@@ -17,6 +17,8 @@ test("new vehicles are offered a paint the garage doesn't have", () => {
 });
 test("cost per mile reads as cents under a dollar", () => {
   expect(formatUnitPrice(0.2864, { currency: "USD" })).toBe("28.6¢");
+  expect(formatUnitPrice(0.025, { currency: "USD" }, { short: true })).toBe("2.5¢");
+  expect(formatUnitPrice(0.1, { currency: "USD" }, { short: true })).toBe("10¢");
   expect(formatUnitPrice(1.25, { currency: "USD" })).toBe("$1.250");
   expect(formatUnitPrice(0.2864, { currency: "EUR" })).toBe("€0.286");
   expect(formatUnitPrice(-0.05, { currency: "USD" })).toBe("-5.0¢");

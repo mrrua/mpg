@@ -146,7 +146,7 @@ export function PasswordForm() {
   const { pending, error, send } = useAuthForm();
   const [done, setDone] = useState(false);
   return (
-    <form className="max-w-sm space-y-4" onSubmit={async (e) => {
+    <form className="space-y-4" onSubmit={async (e) => {
       const form = e.currentTarget;
       const v = values(e);
       setDone(false);
@@ -169,7 +169,7 @@ export function DeleteAccountForm() {
   return (
     <details>
       <summary className="btn btn-danger">Delete account</summary>
-      <form className="mt-4 max-w-sm space-y-4" onSubmit={async (e) => {
+      <form className="mt-4 space-y-4" onSubmit={async (e) => {
         const v = values(e);
         if (await send(() => authClient.deleteUser({ password: v.password }))) window.location.assign("/login");
       }}>

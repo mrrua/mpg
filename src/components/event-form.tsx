@@ -6,6 +6,7 @@ import { saveEvent, type EventInput } from "@/lib/actions";
 import { parseEntry } from "@/lib/entry";
 import type { OpenTank } from "@/lib/metrics";
 import { distanceWord, efficiencyLabel, efficiencyValue, fromMetres, formatUnitPrice, toMetres, toMilli, toMillilitres, type Prefs } from "@/lib/units";
+import { announce } from "./saved-note";
 import { useToday } from "./use-today";
 import { Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
 
@@ -66,7 +67,9 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
   const sum = v.items.reduce((n, i) => n + (parseEntry(i.cost, "thousands") ?? 0), 0);
 
   async function submit(confirmed: boolean) {
-    if (await save(() => saveEvent(vehicleId, eventId, { ...v, confirmed }))) router.push(back);
+    if (!(await save(() => saveEvent(vehicleId, eventId, { ...v, confirmed })))) return;
+    announce(eventId ? "Changes saved" : isFuel ? `Fill-up saved${live?.economy ? `: ${live.economy} ${efficiencyLabel(prefs)}` : ""}` : v.type === "service" ? "Service saved" : "Cost saved");
+    router.push(back);
   }
 
   // What the numbers typed so far say about this tank, before anything is saved.
@@ -87,10 +90,10 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
   return (
     <form className={`mt-4 ${isFuel && !eventId ? "lg:grid lg:grid-cols-[3fr_2fr] lg:items-start lg:gap-x-5" : "lg:max-w-3xl"}`} onSubmit={(e) => { e.preventDefault(); submit(false); }}>
       <div className="panel space-y-5 p-5 sm:p-7">
-      <div className={`grid gap-4 ${isFuel ? "min-[360px]:grid-cols-[2fr_3fr] items-start" : "min-[360px]:grid-cols-2"}`}>
+      <div className={`grid items-start gap-4 ${isFuel ? "min-[360px]:grid-cols-[2fr_3fr]" : "min-[360px]:grid-cols-2"}`}>
         <Field label="Date" type="date" required className={isFuel ? "input min-h-16" : "input"} {...text("date")} />
-        <Field label="Odometer" suffix={isFuel ? units.distance : `${units.distance}, optional`} inputMode="decimal" required={isFuel} autoFocus={!eventId} autoComplete="off" className={isFuel ? "input input-big" : "input"}
-          hint={lastOdometer ? `Last: ${lastOdometer}` : undefined} {...text("odometer")} />
+        <Field label="Odometer" suffix={units.distance} inputMode="decimal" required={isFuel} autoFocus={!eventId} autoComplete="off" className={isFuel ? "input input-big" : "input"}
+          hint={[!isFuel && "Optional.", lastOdometer && `Last: ${lastOdometer.replace(" ", "\u00a0")}`].filter(Boolean).join(" ") || undefined} {...text("odometer")} />
       </div>
 
       {isFuel ? (
@@ -114,10 +117,10 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           <fieldset className="space-y-4">
             <legend className="mb-3 text-lg font-bold">{v.type === "service" ? "What was done" : "What it was for"}</legend>
             {v.items.map((it, i) => (
-              <div key={i} className="space-y-3 rounded-2xl p-4 shadow-[inset_0_0_0_1.5px_var(--line)]">
+              <div key={i} className="space-y-3 not-first-of-type:border-t not-first-of-type:border-line not-first-of-type:pt-5">
                 <Field label="Description" placeholder={v.type === "service" ? "Oil and filter change" : "Six-month policy"} maxLength={200}
                   value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
-                <div className="grid gap-3 min-[360px]:grid-cols-2">
+                <div className="grid gap-3 min-[360px]:grid-cols-[3fr_2fr]">
                   <Select label="Category" value={it.categoryId} onChange={(e) => setItem(i, { categoryId: e.target.value })}>
                     {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </Select>
@@ -172,7 +175,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           </div>
         )
         : <ErrorNote>{problem?.error}</ErrorNote>}
-      <div className="glass z-10 flex gap-2 rounded-[22px] p-2 max-sm:sticky max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="glass save-bar">
         <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
         <Link className="btn min-h-14" href={back}>Cancel</Link>
       </div>

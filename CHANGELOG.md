@@ -2,6 +2,19 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.3.2 (2026-12-27)
+
+- Saving an entry or vehicle now says so, and a full tank's fuel economy comes with it
+- Settings and the home page show which version you're using, with a link to what's new
+- Large cost figures shrink to fit. On tablets they could run into the car
+- The fuel economy charts no longer make tiny differences look dramatic, and chart dates no longer repeat
+- The running cost chart starts at your first cost, where it used to show earlier months as 0¢
+- Two full tanks on the same day are averaged in the reports chart, which used to show only the last one
+- When you log on a phone, the vehicle you're logging for scrolls into view
+- Adding or editing a vehicle on a phone keeps the save button in reach
+- The import and service drop-downs show their full text
+- Clearer screens for missing pages, errors and reports with no costs chosen
+
 ## 0.3.1 (2026-12-27)
 
 - The bars, report filters and chart pop-ups are tinted glass, and pick up the colors behind them
