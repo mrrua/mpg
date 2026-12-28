@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { sendMail } from "./mail";
+import { canSendMail, sendMail } from "./mail";
 import { deleteOwnedVehicles } from "./store";
 
 const PRIVATE_NETWORKS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7";
@@ -19,7 +19,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "sqlite", schema }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: canSendMail,
     minPasswordLength: 10,
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 30,
@@ -31,8 +31,8 @@ export const auth = betterAuth({
       ),
   },
   emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
+    sendOnSignUp: canSendMail,
+    sendOnSignIn: canSendMail,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) =>
       sendMail(user.email, "Confirm your email for mpg", `Confirm your email to open your garage:\n${url}\n\nIf you didn't create an account, ignore this email.`),

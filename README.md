@@ -42,7 +42,7 @@ npm run typecheck
 | `MAIL_FROM` | The sender, such as `mpg <no-reply@example.com>` |
 | `TRUSTED_PROXIES` | Only if a CDN such as Cloudflare is in front. See `.env.example`. |
 
-Without a working mail server nobody can confirm an account, so set it before inviting people.
+Until `SMTP_HOST` is set, new accounts skip email confirmation and forgotten passwords can’t be reset. Once it’s set, confirmation is required, including for accounts made before then, so set it before inviting people.
 
 Everything that matters is in `/app/data/mpg.db`, which Caravela keeps across deploys and includes in its nightly backups.
 

@@ -64,14 +64,19 @@ export function LoginForm({ notice }: { notice?: string }) {
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ confirmEmail }: { confirmEmail: boolean }) {
   const { pending, error, send } = useAuthForm();
+  const router = useRouter();
   const [sentTo, setSentTo] = useState("");
   if (sentTo) return <Sent title="Check your email">We sent a link to <strong className="break-words">{sentTo}</strong>. Open it to confirm your address and get into your garage.</Sent>;
   return (
     <form className="space-y-5" onSubmit={async (e) => {
       const v = values(e);
-      if (await send(() => authClient.signUp.email({ name: v.name, email: v.email, password: v.password, callbackURL: "/login" }))) setSentTo(v.email);
+      if (await send(() => authClient.signUp.email({ name: v.name, email: v.email, password: v.password, callbackURL: "/login" }))) {
+        if (confirmEmail) return setSentTo(v.email);
+        router.push("/garage");
+        router.refresh();
+      }
     }}>
       <h1>Create an account</h1>
       <Field label="Name" name="name" autoComplete="name" required maxLength={80} />

@@ -2,6 +2,9 @@ import "server-only";
 import fs from "node:fs";
 import nodemailer from "nodemailer";
 
+/** Without email, accounts skip confirmation and passwords can't be reset. Development prints its mail instead. */
+export const canSendMail = !!process.env.SMTP_HOST || process.env.NODE_ENV !== "production";
+
 const transport = process.env.SMTP_HOST
   ? nodemailer.createTransport({
       host: process.env.SMTP_HOST,

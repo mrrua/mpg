@@ -9,7 +9,7 @@ if (missing.length) {
   console.error(`Missing required setting: ${missing.join(", ")}`);
   process.exit(1);
 }
-if (!process.env.SMTP_HOST) console.warn("SMTP_HOST is not set: nobody can confirm an account or reset a password.");
+if (!process.env.SMTP_HOST) console.warn("SMTP_HOST is not set: new accounts skip email confirmation and passwords can't be reset.");
 
 console.log(`Database ready: ${runMigrations()}`);
 

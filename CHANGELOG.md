@@ -2,6 +2,12 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.2.2 (2026-12-27)
+
+- Fixed sign-up while email isn't set up: new accounts go straight to the garage instead of waiting for a confirmation email that never comes
+- The password reset page says so when resets aren't available
+- Once email is set up, confirmation is required, including for accounts made before then
+
 ## 0.2.1 (2026-12-27)
 
 - Reports ask you to choose a cost or vehicle when none is picked, instead of showing $0.000
