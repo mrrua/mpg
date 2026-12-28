@@ -13,7 +13,7 @@ export type MetricVehicle = { startDate: string; startOdometer: number; events: 
 export type Range = { from: string | null; to: string | null };
 
 export type Reading = { date: string; odometer: number };
-export type FuelSegment = { date: string; eventId: string; distance: number; volume: number };
+export type FuelSegment = { date: string; eventId: string; odometer: number; distance: number; volume: number };
 
 const DAY = 86_400_000;
 const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY;
@@ -81,7 +81,7 @@ export function fuelSegments(v: MetricVehicle): FuelSegment[] {
     volume += fuel.volume;
     if (!fuel.fullTank) continue;
     if (anchor !== null && e.odometer! > anchor) {
-      out.push({ date: e.date, eventId: e.id, distance: e.odometer! - anchor, volume });
+      out.push({ date: e.date, eventId: e.id, odometer: e.odometer!, distance: e.odometer! - anchor, volume });
     }
     anchor = e.odometer!;
     volume = 0;

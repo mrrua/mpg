@@ -114,13 +114,23 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Garage" }).click();
     await page.getByRole("link", { name: "Wagon", exact: true }).click();
     await page.getByRole("link", { name: "Import a CSV" }).click();
+    // A reading with an extra digit, then years with nothing logged.
+    const old = "Date,Odometer,Gallons,Total\n2020-01-01,10000,10,30\n2020-01-05,101500,5,15\n2020-01-10,10300,10,30\n";
+    await page.getByLabel("CSV file").setInputFiles({ name: "old.csv", mimeType: "text/csv", buffer: Buffer.from(old) });
+    await expect(page.getByText("An odometer reading doesn’t fit the others.")).toBeVisible();
+    await expect(page.getByText("Doesn’t fit 10,300 mi on Jan 10, 2020").filter({ visible: true })).toHaveCount(1);
+    await expect(page.getByText("A fill-up looks to be missing.")).toBeVisible();
     await page.getByLabel("CSV file").setInputFiles("tests/fixtures/history.csv");
     await expect(page.getByText("3 ready")).toBeVisible();
+    // The file stops 1,000 miles before the first fill-up logged above.
+    await expect(page.getByText("doesn’t fit the others.")).toBeHidden();
+    await expect(page.getByText("1,000 mi on 10 gal, filled Jan 10, 2026")).toBeVisible();
     const go = page.getByRole("button", { name: "Import 3 entries" });
     await expect(go).toBeDisabled();
     await page.getByLabel(/Leave out the 1/).check();
     await go.click();
     await expect(page.getByRole("heading", { name: "Imported 3 entries" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "1,000 mi on 10 gal" })).toHaveAttribute("href", /\/events\//);
     await page.getByRole("button", { name: "Import another file" }).click();
     await page.getByLabel("CSV file").setInputFiles("tests/fixtures/history.csv");
     await expect(page.getByText("3 already logged.")).toBeVisible();

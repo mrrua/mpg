@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.3.4 (2026-12-28)
+
+- The import preview warns you when an odometer reading doesn't fit the others, and marks the row
+- It also warns you when fill-ups look to be missing, which would make MPG too high. After importing, it links to the fill-up where you can mark the gap
+
 ## 0.3.3 (2026-12-28)
 
 - The app icon is now yellow on near-black, so it stays readable on phones set to dark icons. If mpg is already on your home screen, remove it and add it again to get the new icon

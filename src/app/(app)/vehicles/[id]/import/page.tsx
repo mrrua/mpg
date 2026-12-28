@@ -4,7 +4,7 @@ import { ImportWizard } from "@/components/import-wizard";
 import { ConfirmButton } from "@/components/ui";
 import { undoImport } from "@/lib/actions";
 import { vehiclePage } from "@/lib/pages";
-import { eventKeys, getCategories, importsFor } from "@/lib/store";
+import { eventKeys, eventsFor, getCategories, importsFor } from "@/lib/store";
 import { formatDate } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Import a CSV" };
@@ -17,6 +17,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <FormHead v={vehicle} title="Import a CSV" />
       <ImportWizard
         vehicleId={vehicle.id} prefs={prefs} existing={eventKeys(user.id, vehicle.id)}
+        start={{ date: vehicle.startDate, odometer: vehicle.startOdometer }}
+        logged={eventsFor(user.id, vehicle.id).map(({ id, date, odometer, fuel }) => ({ id, date, odometer, fuel }))}
         categories={getCategories(user.id).map((c) => ({ id: c.id, name: c.name }))}
       />
       {past.length > 0 && (
