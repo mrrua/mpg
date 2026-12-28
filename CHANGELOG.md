@@ -2,6 +2,10 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.3.3 (2026-12-28)
+
+- The app icon is now yellow on near-black, so it stays readable on phones set to dark icons. If mpg is already on your home screen, remove it and add it again to get the new icon
+
 ## 0.3.2 (2026-12-27)
 
 - Saving an entry or vehicle now says so, and a full tank's fuel economy comes with it

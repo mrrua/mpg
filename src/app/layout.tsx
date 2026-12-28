@@ -6,7 +6,9 @@ export const metadata: Metadata = {
   title: { default: "mpg", template: "%s | mpg" },
   description: "Track fuel, service and what each mile costs.",
   appleWebApp: { capable: true, title: "mpg" },
-  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  // Yellow on near-black: phones set to dark icons swap a light background for black, which hid dark letters.
+  // Raise v when the artwork changes, so nobody saves an old cached copy.
+  icons: { icon: "/icon-192.png?v=2", apple: "/apple-touch-icon.png?v=2" },
 };
 export const viewport: Viewport = {
   viewportFit: "cover",
