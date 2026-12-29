@@ -1,11 +1,11 @@
 import Papa from "papaparse";
 import { currentUser } from "@/lib/auth";
-import { safeCell } from "@/lib/csv";
+import { distanceHeading, safeCell, volumeHeading } from "@/lib/csv";
 import { readFilters } from "@/lib/filters";
 import { garageFor, getCategories, getPrefs } from "@/lib/store";
 import { distanceInput, fromMilli, fromMillilitres, moneyInput, volumeInput, volumeShort } from "@/lib/units";
 
-/** The report's filters as a spreadsheet, one row per cost. Column names match what the import recognizes. */
+/** The report's filters as a spreadsheet, one row per cost. Headings match the ones the import expects. */
 export async function GET(request: Request) {
   const user = await currentUser();
   if (!user) return new Response("Log in first", { status: 401 });
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   const csv = Papa.unparse({
     fields: [
-      "Date", "Vehicle", `Odometer (${prefs.distanceUnit})`, "Category", "Description", `Fuel amount (${vol})`, `Price per ${vol}`,
+      "Date", "Vehicle", distanceHeading(prefs.distanceUnit), "Category", "Description", volumeHeading(prefs.volumeUnit), `Price per ${vol}`,
       `Total cost (${prefs.currency})`, "Full tank", "Missed fill-up", "Vendor", "Notes",
     ],
     data: rows,

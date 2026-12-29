@@ -2,6 +2,14 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.4.0 (2026-12-28)
+
+- **Breaking:** CSV files now need the headings from the example file. Matching your own columns is gone, so copy older records into the example before importing. Files exported from mpg still work
+- The import page has an example file to download, with sample entries in your units. Sample entries left in the file are skipped
+- Units and date order are read from the file. You're only asked about dates that could be read two ways, like 3/4/2025
+- A row whose category isn't one of yours is now marked as a problem. It used to be filed under Maintenance
+- Row numbers in import problems match your spreadsheet, even with blank rows
+
 ## 0.3.4 (2026-12-28)
 
 - The import preview warns you when an odometer reading doesn't fit the others, and marks the row

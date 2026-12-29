@@ -73,7 +73,7 @@ export default async function Home() {
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
         <h2 className="max-w-3xl text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl">Already keep a spreadsheet? Import it</h2>
         <div className="mt-6 grid gap-x-16 gap-y-4 text-lg md:grid-cols-2">
-          <p>Import a CSV by matching your columns, check the rows before they’re saved, and undo it if something’s off. You can export your history to CSV any time.</p>
+          <p>Copy your records into our example file, check the rows before they’re saved, and undo it if something’s off. You can export your history to CSV any time.</p>
           <p>mpg runs in any browser, and you can add it to your phone’s home screen. Use miles or kilometers, gallons or liters.</p>
         </div>
       </section>

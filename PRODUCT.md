@@ -29,7 +29,7 @@ Known for fast, simple logging: few fields and a quick entry at the pump. On a f
 - Accounts with email confirmation and password reset. Sign-up is open.
 - A garage of vehicles. Each has fill-ups, service visits with several lines, and other costs.
 - Reports on cost per mile, fuel economy and spending, filtered by date, vehicle and cost category. Filters live in the URL.
-- CSV import with column matching, a preview and undo. CSV export.
+- CSV import in one set layout, given as an example file, with a preview and undo. CSV export.
 - Miles or kilometers, US gallons, UK gallons or liters, and a choice of currency without conversion.
 - An installable web app that needs a connection to save. A failed save keeps what was typed.
 - Purchase and sale are left out of cost per mile until turned on.

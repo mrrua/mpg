@@ -147,7 +147,6 @@ const importInput = z.object({
     decimal: z.enum([".", ","]),
     distanceUnit: z.enum(["mi", "km"]),
     volumeUnit: z.enum(["gal_us", "gal_uk", "l"]),
-    fallbackCategory: id,
   }),
   rows: z.array(z.object(Object.fromEntries(FIELDS.map((f) => [f.key, cell])))).max(5000, "Import up to 5,000 rows at a time."),
   skipErrors: z.boolean(),

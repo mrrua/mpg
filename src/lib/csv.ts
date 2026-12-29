@@ -1,17 +1,17 @@
-import { toMetres, toMilli, toMillilitres, type DistanceUnit, type VolumeUnit } from "./units";
+import { toMetres, toMilli, toMillilitres, volumeShort, type DistanceUnit, type VolumeUnit } from "./units";
 
+/** The import's layout. Column order doesn't matter, headings do. The export uses the same ones. */
 export const FIELDS = [
-  { key: "date", label: "Date", hints: ["date", "day", "when"] },
-  { key: "odometer", label: "Odometer", hints: ["odometer", "odo", "mileage", "miles", "km", "kilometers", "reading"] },
-  { key: "volume", label: "Fuel amount", hints: ["gallons", "gal", "liters", "litres", "volume", "quantity", "fuel amount", "fuel"] },
-  { key: "unitPrice", label: "Fuel price per unit", hints: ["price per gallon", "price/gal", "price per liter", "ppg", "unit price", "price"] },
-  { key: "cost", label: "Total cost", hints: ["total cost", "total", "cost", "amount", "total price", "paid"] },
-  { key: "category", label: "Category", hints: ["category", "type", "kind"] },
-  { key: "description", label: "What was done", hints: ["description", "service", "services", "work", "what", "item"] },
-  { key: "vendor", label: "Station or shop", hints: ["vendor", "station", "shop", "location", "place", "store"] },
-  { key: "notes", label: "Notes", hints: ["notes", "note", "comment", "comments", "memo"] },
-  { key: "fullTank", label: "Full tank (yes/no)", hints: ["full tank", "full", "filled", "full tank?"] },
-  { key: "missedPrevious", label: "Missed a fill-up (yes/no)", hints: ["missed", "missed fill-up", "missed fillup"] },
+  { key: "date", heading: "Date", required: true },
+  { key: "odometer", heading: "Odometer", required: true },
+  { key: "category", heading: "Category", required: true },
+  { key: "description", heading: "Description", required: false },
+  { key: "volume", heading: "Fuel amount", required: true },
+  { key: "cost", heading: "Total cost", required: true },
+  { key: "fullTank", heading: "Full tank", required: false },
+  { key: "missedPrevious", heading: "Missed fill-up", required: false },
+  { key: "vendor", heading: "Vendor", required: false },
+  { key: "notes", heading: "Notes", required: false },
 ] as const;
 
 export type FieldKey = (typeof FIELDS)[number]["key"];
@@ -22,8 +22,6 @@ export type ParseOptions = {
   decimal: "." | ",";
   distanceUnit: DistanceUnit;
   volumeUnit: VolumeUnit;
-  /** Used for non-fuel rows whose category is blank or unknown. */
-  fallbackCategory: string;
 };
 export type CategoryRef = { id: string; name: string };
 export type ParsedRow = {
@@ -43,36 +41,94 @@ export type RowResult = { ok: true; row: ParsedRow } | { ok: false; error: strin
 
 export const SERVICE_CATEGORIES = new Set(["maintenance", "repair", "tires"]);
 
-const norm = (s: string) => s.toLowerCase().replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
+const norm = (s: string) => s.toLowerCase().replace(/[_\-.?\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
 
-/** Best guess at which column holds what. Exact names win over partial ones; each column is used once. */
-export function guessColumns(headers: string[]): Partial<Record<FieldKey, string>> {
-  const out: Partial<Record<FieldKey, string>> = {};
-  const used = new Set<string>();
-  const names = headers.map((h) => ({ raw: h, n: norm(h) }));
-  for (const exact of [true, false])
-    for (const f of FIELDS) {
-      if (out[f.key]) continue;
-      const hit = f.hints
-        .map((hint) => names.find(({ raw, n }) => !used.has(raw) && (exact ? n === norm(hint) : hint.length > 3 && n.includes(norm(hint)))))
-        .find(Boolean);
-      if (hit) {
-        out[f.key] = hit.raw;
-        used.add(hit.raw);
-      }
-    }
-  return out;
+export const volumeHeading = (u: VolumeUnit) => `Fuel amount (${u === "gal_uk" ? "UK gal" : volumeShort(u)})`;
+export const distanceHeading = (u: DistanceUnit) => `Odometer (${u})`;
+
+type Units = { distanceUnit: DistanceUnit; volumeUnit: VolumeUnit };
+export type Layout = Units & { columns: Partial<Record<FieldKey, string>>; ignored: string[] };
+
+/** Finds each column by its heading. Units come from the heading, as in “Odometer (km)”, or else from the account. */
+export function readLayout(headers: string[], prefs: Units): ({ ok: true } & Layout) | { ok: false; error: string } {
+  const columns: Layout["columns"] = {};
+  const ignored: string[] = [];
+  for (const h of headers) {
+    const name = norm(h.replace(/\(.*\)/, ""));
+    const f = FIELDS.find((f) => norm(f.heading) === name);
+    if (f && columns[f.key] !== undefined) return { ok: false, error: `This file has two “${f.heading}” columns. Keep one.` };
+    if (f) columns[f.key] = h;
+    else ignored.push(h);
+  }
+  const missing = FIELDS.filter((f) => f.required && columns[f.key] === undefined).map((f) => `“${f.heading}”`);
+  if (missing.length) return { ok: false, error: `This file has no ${missing.join(", ")} column${missing.length === 1 ? "" : "s"}. Use the headings from the example file.` };
+
+  const unit = (k: FieldKey) => norm(columns[k]!.match(/\((.*)\)/)?.[1] ?? "");
+  const [d, v] = [unit("odometer"), unit("volume")];
+  const distanceUnit = !d ? prefs.distanceUnit : /^(mi|miles?)$/.test(d) ? "mi" : /^(km|kilomet(er|re)s?)$/.test(d) ? "km" : null;
+  if (!distanceUnit) return { ok: false, error: `The odometer’s unit, “${d}”, should be mi or km.` };
+  const gallons = v.match(/^(?:(us|uk) )?gal(?:lons?)?$/);
+  // A plain “gal” means whichever gallon the account uses.
+  const volumeUnit = !v ? prefs.volumeUnit : /^(l|lit(er|re)s?)$/.test(v) ? "l"
+    : gallons?.[1] ? (`gal_${gallons[1]}` as VolumeUnit) : gallons && prefs.volumeUnit !== "l" ? prefs.volumeUnit : null;
+  if (!volumeUnit) return { ok: false, error: gallons ? "Which gallons? Change the fuel heading to “Fuel amount (US gal)” or “Fuel amount (UK gal)”." : `The fuel unit, “${v}”, should be US gal, UK gal or L.` };
+  return { ok: true, columns, ignored, distanceUnit, volumeUnit };
 }
 
-export function guessDateFormat(samples: string[]): DateFormat {
-  let dmy = false;
+/** The example file: a full tank, a partial one, a service visit, another full tank and a bill with no odometer reading. */
+export function exampleFile({ distanceUnit, volumeUnit }: Units, categories: CategoryRef[]) {
+  const name = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
+  const odo = distanceUnit === "mi" ? ["41250", "41420", "41560", "41600"] : ["66400", "66670", "66900", "66960"];
+  const fuel = { gal_us: ["11.4", "5", "6.1"], gal_uk: ["9.5", "4.2", "5.1"], l: ["43.2", "19", "23"] }[volumeUnit];
+  return {
+    fields: ["Date", distanceHeading(distanceUnit), "Category", "Description", volumeHeading(volumeUnit), "Total cost", "Full tank"],
+    data: [
+      ["2025-03-02", odo[0], name("fuel"), "", fuel[0], "37.05", "yes"],
+      ["2025-03-09", odo[1], name("fuel"), "", fuel[1], "16.50", "no"],
+      ["2025-03-14", odo[2], name("maintenance"), "Oil change", "", "62.00", ""],
+      ["2025-03-16", odo[3], name("fuel"), "", fuel[2], "20.15", "yes"],
+      ["2025-04-01", "", name("insurance"), "Six months", "", "480.00", ""],
+    ],
+  };
+}
+
+/** Example rows people left in above their own, so they don't end up in the history. */
+export function exampleKeys(units: Units, categories: CategoryRef[]): Set<string> {
+  const { data } = exampleFile(units, categories);
+  return new Set(data.flatMap(([date, odometer, category, description, volume, cost, fullTank]) => {
+    const r = parseRow({ date, odometer, category, description, volume, cost, fullTank }, { ...units, dateFormat: "ymd", decimal: "." }, categories);
+    return r.ok ? [duplicateKey(r.row)] : [];
+  }));
+}
+
+/** Null when the dates could be read either way, like 3/4/2026. */
+export function guessDateFormat(samples: string[]): DateFormat | null {
+  let slashed = false;
   for (const s of samples) {
-    const p = s.trim().split(/[\/.\-\s T]/);
-    if (/^\d{4}$/.test(p[0])) return "ymd";
+    const p = s.trim().split(/[\/.\-]/);
+    if (/^\d{4}$/.test(p[0])) continue; // Read as year first whatever the format is.
     if (Number(p[1]) > 12) return "mdy";
-    if (Number(p[0]) > 12) dmy = true;
+    if (Number(p[0]) > 12) return "dmy";
+    slashed = true;
   }
-  return dmy ? "dmy" : "mdy";
+  return slashed ? null : "ymd";
+}
+
+/** Whether 1,5 or 1.5 is one and a half in this file. Spreadsheets that write commas separate columns with semicolons. Null when it uses both. */
+export function guessDecimal(samples: string[], delimiter: string): "." | "," | null {
+  const seen = new Set<string>();
+  for (const sample of samples) {
+    const s = sample.replace(/[^\d.,]/g, "");
+    const marks = s.match(/[.,]/g) ?? [];
+    const last = marks.at(-1);
+    if (!last) continue;
+    const [whole, rest] = [s.slice(0, s.lastIndexOf(last)), s.slice(s.lastIndexOf(last) + 1)];
+    if (new Set(marks).size === 2) seen.add(last);
+    else if (marks.length > 1) seen.add(last === "." ? "," : ".");
+    else if (rest.length !== 3 || !/^[1-9]\d{0,2}$/.test(whole)) seen.add(last); // 49,000 could be either.
+  }
+  if (seen.size > 1) return null;
+  return seen.has(",") || (!seen.size && delimiter === ";") ? "," : ".";
 }
 
 export function parseDate(text: string, format: DateFormat): string | null {
@@ -117,9 +173,8 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
   if (!date) return fail(`Can’t read the date “${raw.date.trim().slice(0, 30)}”`);
 
   const n = (k: FieldKey) => parseNumber(raw[k], o.decimal);
-  const [odometer, volume, unitPrice] = [n("odometer"), n("volume"), n("unitPrice")];
-  let cost = n("cost");
-  for (const [label, v] of [["odometer", odometer], ["fuel amount", volume], ["fuel price", unitPrice], ["cost", cost]] as const) {
+  const [odometer, volume, cost] = [n("odometer"), n("volume"), n("cost")];
+  for (const [label, v] of [["odometer", odometer], ["fuel amount", volume], ["cost", cost]] as const) {
     if (v !== null && Number.isNaN(v)) return fail(`The ${label} isn’t a number`);
     if (v !== null && v < 0) return fail(`The ${label} is negative`);
     if (v !== null && v > 1e9) return fail(`The ${label} is too large`);
@@ -127,20 +182,20 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
 
   const isFuel = volume !== null && volume > 0;
   if (isFuel && odometer === null) return fail("A fill-up needs an odometer reading");
-  if (cost === null && isFuel && unitPrice !== null) cost = volume! * unitPrice;
   if (cost === null) return fail("No cost");
 
   const fullTank = parseFlag(raw.fullTank, true);
   const missedPrevious = parseFlag(raw.missedPrevious, false);
   if (isFuel && fullTank === null) return fail("Full tank should be yes or no");
-  if (isFuel && missedPrevious === null) return fail("Missed a fill-up should be yes or no");
+  if (isFuel && missedPrevious === null) return fail("Missed fill-up should be yes or no");
 
   const wanted = raw.category ? norm(raw.category) : "";
   const match = categories.find((c) => norm(c.name) === wanted || c.id === wanted);
   if (!isFuel && match?.id === "fuel") return fail("A fuel row needs a fuel amount");
-  const categoryId = isFuel ? "fuel" : (match?.id ?? o.fallbackCategory);
-  // Keep category text the app doesn't know, so nothing from the file is lost.
-  const description = clip(raw.description, 200) ?? (!isFuel && !match ? clip(raw.category, 200) : null);
+  if (isFuel && match && match.id !== "fuel") return fail(`A ${match.name} row can’t have a fuel amount`);
+  if (!wanted && !isFuel) return fail("No category");
+  if (wanted && !match) return fail(`“${raw.category!.trim().slice(0, 40)}” isn’t one of your categories`);
+  const categoryId = match?.id ?? "fuel";
 
   return {
     ok: true,
@@ -152,7 +207,7 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
       fullTank: fullTank ?? true,
       missedPrevious: missedPrevious ?? false,
       categoryId,
-      description,
+      description: clip(raw.description, 200),
       cost: toMilli(cost),
       vendor: clip(raw.vendor, 120),
       notes: clip(raw.notes, 2000),

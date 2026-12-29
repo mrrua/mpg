@@ -114,14 +114,34 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Garage" }).click();
     await page.getByRole("link", { name: "Wagon", exact: true }).click();
     await page.getByRole("link", { name: "Import a CSV" }).click();
+    const example = await page.request.get((await page.getByRole("link", { name: "Download example file" }).getAttribute("href"))!);
+    expect(example.headers()["content-disposition"]).toContain("mpg-example.csv");
+    const sample = await example.text();
+    const choose = (name: string, text: string) => page.getByLabel("CSV file").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+    await choose("mpg-example.csv", sample);
+    await expect(page.getByText("This file only has the example entries.")).toBeVisible();
+    await choose("other.csv", "When,Miles\n2020-01-01,5\n");
+    await expect(page.getByText(/This file has no “Date”/)).toBeVisible();
+    // Example rows left above a real one, with dates that could be read either way.
+    await choose("mine.csv", `${sample.trim()}\n3/4/2025,49000,Fuel,,10,30,yes\n`);
+    await expect(page.getByText("5 example entries were left out.")).toBeVisible();
+    await expect(page.getByText("1 ready")).toBeVisible();
+    await expect(page.getByText(/Mar 4, 2025/).filter({ visible: true }).first()).toBeVisible();
+    await page.getByLabel("Dates in this file are").selectOption("Day/month/year");
+    await expect(page.getByText(/Apr 3, 2025/).filter({ visible: true }).first()).toBeVisible();
+    // Problems are numbered as they are in the spreadsheet, counting blank rows and example rows.
+    await choose("gap.csv", `${sample.trim()}\n\n3/14/2025,49000,Wax,,,30,\n`);
+    const problem = page.getByText("“Wax” isn’t one of your categories").filter({ visible: true });
+    await expect(problem.locator("xpath=ancestor-or-self::*[self::tr or self::li]")).toContainText("8");
     // A reading with an extra digit, then years with nothing logged.
-    const old = "Date,Odometer,Gallons,Total\n2020-01-01,10000,10,30\n2020-01-05,101500,5,15\n2020-01-10,10300,10,30\n";
-    await page.getByLabel("CSV file").setInputFiles({ name: "old.csv", mimeType: "text/csv", buffer: Buffer.from(old) });
+    const old = "Date,Odometer,Category,Fuel amount,Total cost\n2020-01-01,10000,Fuel,10,30\n2020-01-05,101500,Fuel,5,15\n2020-01-10,10300,Fuel,10,30\n";
+    await choose("old.csv", old);
     await expect(page.getByText("An odometer reading doesn’t fit the others.")).toBeVisible();
     await expect(page.getByText("Doesn’t fit 10,300 mi on Jan 10, 2020").filter({ visible: true })).toHaveCount(1);
     await expect(page.getByText("A fill-up looks to be missing.")).toBeVisible();
     await page.getByLabel("CSV file").setInputFiles("tests/fixtures/history.csv");
     await expect(page.getByText("3 ready")).toBeVisible();
+    await expect(page.getByText("Columns mpg doesn’t use: Driver.")).toBeVisible();
     // The file stops 1,000 miles before the first fill-up logged above.
     await expect(page.getByText("doesn’t fit the others.")).toBeHidden();
     await expect(page.getByText("1,000 mi on 10 gal, filled Jan 10, 2026")).toBeVisible();
