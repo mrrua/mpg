@@ -44,11 +44,12 @@ npm run typecheck
 |---|---|
 | `BETTER_AUTH_SECRET` | A long random value: `openssl rand -base64 32`. Changing it logs everyone out. |
 | `BETTER_AUTH_URL` | The app's full address, such as `https://mpg.example.com`, with no trailing slash |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Your mail server. Port 465 uses TLS from the start; others upgrade to it. |
-| `MAIL_FROM` | The sender, such as `mpg <no-reply@example.com>` |
+| `BREVO_API_KEY` | A Brevo API key for sending email. An SMTP key won’t work here. |
+| `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | The sender. The address, or its domain, has to be verified in Brevo. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Another mail server, instead of Brevo. Port 465 uses TLS from the start; others upgrade to it. |
 | `TRUSTED_PROXIES` | Only if a CDN such as Cloudflare is in front. See `.env.example`. |
 
-Until `SMTP_HOST` is set, new accounts skip email confirmation and forgotten passwords can’t be reset. Once it’s set, confirmation is required, including for accounts made before then, so set it before inviting people.
+Until email is set up, new accounts skip email confirmation and forgotten passwords can’t be reset. Once it is, confirmation is required, including for accounts made before then, so do it before inviting people. The log says at each start whether Brevo accepted the key.
 
 Everything that matters is in `/app/data/mpg.db`, which Caravela keeps across deploys and includes in its nightly backups.
 

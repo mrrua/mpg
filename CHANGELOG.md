@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.7.0 (2026-12-29)
+
+- **Forgot your password?** You can now reset it with a link sent to your email
+- New accounts confirm their email before logging in. If you signed up before this, you'll get a confirmation link the next time you log in
+
 ## 0.6.0 (2026-12-29)
 
 - **Shared cars:** invite someone to a car with a link that works once, for 7 days. Everyone on it can log and edit entries, and you can see who logged what. Only the owner can edit, archive, delete or share the car
