@@ -7,9 +7,11 @@ import { LinkHint } from "@/components/chrome";
 import { EntryRow } from "@/components/entry-list";
 import { Figure } from "@/components/figure";
 import { Icon } from "@/components/icons";
+import { NoteList } from "@/components/note-list";
 import { requireUser } from "@/lib/auth";
 import { chartSlots } from "@/lib/looks";
 import { costIn } from "@/lib/metrics";
+import { notesFor } from "@/lib/notes";
 import { reminderStates, reminderText } from "@/lib/reminders";
 import { defaultFilter, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
 import { summarize } from "@/lib/summary";
@@ -90,6 +92,10 @@ export default async function Garage() {
   const spenders = all.filter((v) => slots.has(v.id) && months.some((r) => costIn(v.metric, r, filter) !== 0)).map((v) => ({ key: v.id, name: v.name, slot: slots.get(v.id)! }));
   const cats = { names: new Map(categories.map((c) => [c.id, c.name])), credit: new Set(categories.filter((c) => c.credit).map((c) => c.id)) };
 
+  // One from each car before a second from any.
+  const perCar = active.map((v) => notesFor(v, filter, categories, prefs, today).map((n) => ({ ...n, car: active.length > 1 ? v.name : undefined, href: `/vehicles/${v.id}` })));
+  const notes = [0, 1, 2].flatMap((i) => perCar.flatMap((list) => list[i] ?? []));
+
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -101,6 +107,13 @@ export default async function Garage() {
       </div>
       <ul className={grid}>{active.map(card)}</ul>
 
+      {notes.length > 0 && (
+        <section className="panel mt-4 p-5 sm:mt-5 sm:p-7">
+          <h2>Worth knowing</h2>
+          <NoteList notes={notes.slice(0, 3)} />
+        </section>
+      )}
+
       {entries.length > 0 && (
         <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 md:grid-cols-2">
           <section className="panel min-w-0 p-5 sm:p-7">
@@ -109,7 +122,7 @@ export default async function Garage() {
           </section>
           <section className="panel min-w-0 p-5 sm:p-7">
             <h2 className="mb-2">Latest entries</h2>
-            <ul>{entries.slice(0, 5).map(({ e, v }) => <EntryRow key={e.id} e={e} detail={all.length > 1 ? v.name : (e.vendor ?? "")} cats={cats} prefs={prefs} />)}</ul>
+            <ul>{entries.slice(0, 5).map(({ e, v }) => <EntryRow key={e.id} e={e} detail={[all.length > 1 ? v.name : e.vendor, e.by && e.createdBy !== user.id && `by ${e.by}`].filter(Boolean).join(", ")} cats={cats} prefs={prefs} />)}</ul>
           </section>
         </div>
       )}

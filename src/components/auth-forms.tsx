@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { withNext } from "@/lib/next-page";
 import { ErrorNote, Field, Submit } from "./ui";
 
 type Reply = { error: { code?: string; status?: number; message?: string } | null };
@@ -39,14 +40,15 @@ const values = (e: React.FormEvent<HTMLFormElement>) => {
 };
 const newPassword = { type: "password", autoComplete: "new-password", required: true, minLength: 10, maxLength: 128, hint: "At least 10 characters." };
 
-export function LoginForm({ notice }: { notice?: string }) {
+/** `next` is where to go afterwards: an invite, or the garage. */
+export function LoginForm({ notice, next }: { notice?: string; next?: string }) {
   const { pending, error, send } = useAuthForm();
   const router = useRouter();
   return (
     <form className="space-y-5" onSubmit={async (e) => {
       const v = values(e);
-      if (await send(() => authClient.signIn.email({ email: v.email, password: v.password, callbackURL: "/login" }))) {
-        router.push("/garage");
+      if (await send(() => authClient.signIn.email({ email: v.email, password: v.password, callbackURL: next ?? "/login" }))) {
+        router.push(next ?? "/garage");
         router.refresh();
       }
     }}>
@@ -57,24 +59,24 @@ export function LoginForm({ notice }: { notice?: string }) {
       <ErrorNote>{error}</ErrorNote>
       <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Logging in">Log in</Submit>
       <p className="flex flex-wrap justify-between gap-3">
-        <Link className="link link-tap" href="/signup">Create an account</Link>
+        <Link className="link link-tap" href={`/signup${withNext(next)}`}>Create an account</Link>
         <Link className="link link-tap" href="/forgot">Forgot your password?</Link>
       </p>
     </form>
   );
 }
 
-export function SignupForm({ confirmEmail }: { confirmEmail: boolean }) {
+export function SignupForm({ confirmEmail, next }: { confirmEmail: boolean; next?: string }) {
   const { pending, error, send } = useAuthForm();
   const router = useRouter();
   const [sentTo, setSentTo] = useState("");
-  if (sentTo) return <Sent title="Check your email">We sent a link to <strong className="break-words">{sentTo}</strong>. Open it to confirm your address and get into your garage.</Sent>;
+  if (sentTo) return <Sent title="Check your email">We sent a link to <strong className="break-words">{sentTo}</strong>. Open it to confirm your address and {next ? "open the invite" : "get into your garage"}.</Sent>;
   return (
     <form className="space-y-5" onSubmit={async (e) => {
       const v = values(e);
-      if (await send(() => authClient.signUp.email({ name: v.name, email: v.email, password: v.password, callbackURL: "/login" }))) {
+      if (await send(() => authClient.signUp.email({ name: v.name, email: v.email, password: v.password, callbackURL: next ?? "/login" }))) {
         if (confirmEmail) return setSentTo(v.email);
-        router.push("/garage");
+        router.push(next ?? "/garage");
         router.refresh();
       }
     }}>
@@ -84,7 +86,7 @@ export function SignupForm({ confirmEmail }: { confirmEmail: boolean }) {
       <Field label="Password" name="password" {...newPassword} />
       <ErrorNote>{error}</ErrorNote>
       <Submit className="btn btn-main min-h-14 w-full text-lg" pending={pending} busy="Creating account">Create account</Submit>
-      <p>Already have one? <Link className="link link-tap" href="/login">Log in</Link></p>
+      <p>Already have one? <Link className="link link-tap" href={`/login${withNext(next)}`}>Log in</Link></p>
     </form>
   );
 }
@@ -173,7 +175,7 @@ export function DeleteAccountForm() {
         const v = values(e);
         if (await send(() => authClient.deleteUser({ password: v.password }))) window.location.assign("/login");
       }}>
-        <p>This deletes your account, every vehicle and all their history. It can’t be undone. Export your history from Reports first if you want a copy.</p>
+        <p>This deletes your account, every vehicle you own and all their history, for anyone you share them with too. Cars others share with you stay with them. It can’t be undone. Export your history from Reports first if you want a copy.</p>
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
         <ErrorNote>{error}</ErrorNote>
         <Submit className="btn btn-delete" pending={pending} busy="Deleting">Delete everything</Submit>

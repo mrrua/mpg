@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 // A throwaway database, set before anything opens it.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mpg-test-"));
@@ -23,7 +24,7 @@ beforeAll(async () => {
   const { db } = await import("@/db");
   const { user } = await import("@/db/schema");
   const now = new Date();
-  for (const id of ["ann", "bob"]) db.insert(user).values({ id, name: id, email: `${id}@example.com`, createdAt: now, updatedAt: now }).run();
+  for (const id of ["ann", "bob", "cat"]) db.insert(user).values({ id, name: id, email: `${id}@example.com`, createdAt: now, updatedAt: now }).run();
   car = store.createVehicle("ann", base);
   store.saveEvent("ann", car, null, repair);
 });
@@ -92,8 +93,91 @@ test("an import can be undone without touching other entries", () => {
   expect(store.eventsFor("ann", car)).toHaveLength(1);
 });
 
+describe("sharing", () => {
+  const share = () => store.acceptInvite("bob", store.createInvite("ann", car));
+  const bobsCat = () => store.getCategories("bob").find((c) => c.name === "Detailing" && c.userId === "bob")!;
+
+  test("only the owner can invite, and a link works once", () => {
+    expect(() => store.createInvite("bob", car)).toThrow(access.UserError);
+    const token = store.createInvite("ann", car);
+    expect(store.readInvite(token)).toMatchObject({ vehicleId: car, from: "ann" });
+    expect(store.readInvite("x".repeat(32))).toBeNull();
+    // The owner opening their own link doesn't use it up.
+    store.acceptInvite("ann", token);
+    expect(store.acceptInvite("bob", token)).toBe(car);
+    expect(() => store.acceptInvite("cat", token)).toThrow(/already used/);
+    expect(store.peopleFor("bob", car).map((p) => [p.id, p.role])).toEqual([["ann", "owner"], ["bob", "driver"]]);
+  });
+
+  test("cancelled and expired links don't work", async () => {
+    const token = store.createInvite("ann", car);
+    store.cancelInvite("ann", car, store.invitesFor("ann", car)[0].id);
+    expect(() => store.acceptInvite("cat", token)).toThrow(access.UserError);
+    const old = store.createInvite("ann", car);
+    const { db } = await import("@/db");
+    const { invites } = await import("@/db/schema");
+    db.update(invites).set({ expiresAt: new Date(Date.now() - 1000) }).run();
+    expect(() => store.acceptInvite("cat", old)).toThrow(access.UserError);
+    expect(store.garageFor("cat")).toEqual([]);
+  });
+
+  test("a driver works with entries, but not with the car itself", () => {
+    store.saveEvent("bob", car, null, { ...repair, items: [{ categoryId: bobsCat().id, description: null, cost: 50 }] });
+    expect(store.eventsFor("ann", car).map((e) => e.by).sort()).toEqual(["ann", "bob"]);
+    for (const attempt of [
+      () => store.updateVehicle("bob", car, { name: "Mine" }),
+      () => store.updateVehicle("bob", car, { archived: true }),
+      () => store.deleteVehicle("bob", car),
+      () => store.createInvite("bob", car),
+      () => store.invitesFor("bob", car),
+      () => store.cancelInvite("bob", car, "x"),
+      () => store.removePerson("bob", car, "ann"),
+      () => store.removePerson("ann", car, "ann"),
+    ]) expect(attempt).toThrow(access.UserError);
+  });
+
+  test("a shared category stays on the car it came with", () => {
+    const c = bobsCat();
+    expect(store.getCategories("ann", car).some((x) => x.id === c.id)).toBe(true);
+    const other = store.createVehicle("ann", base);
+    expect(() => store.saveEvent("ann", other, null, { ...repair, items: [{ categoryId: c.id, description: null, cost: 1 }] })).toThrow(access.UserError);
+    expect(() => store.deleteCategory("ann", c.id)).toThrow(access.UserError);
+    // Someone else editing an entry doesn't change who logged it.
+    const e = store.eventsFor("ann", car).find((x) => x.by === "bob")!;
+    store.saveEvent("ann", car, e.id, { ...repair, items: [{ categoryId: c.id, description: "Wax", cost: 60 }] });
+    expect(store.eventsFor("ann", car).find((x) => x.id === e.id)!.by).toBe("bob");
+    store.deleteVehicle("ann", other);
+  });
+
+  test("leaving keeps the entries, under the owner's own category", () => {
+    const total = store.eventsFor("ann", car).length;
+    store.removePerson("bob", car, "bob");
+    expect(() => store.eventsFor("bob", car)).toThrow(access.UserError);
+    expect(store.eventsFor("ann", car)).toHaveLength(total);
+    const mine = store.getCategories("ann").filter((c) => c.name === "Detailing");
+    expect(mine).toHaveLength(1);
+    expect(mine[0].userId).toBe("ann");
+    // The one bob uses on another car is untouched.
+    expect(store.garageFor("bob")[0].events.some((e) => e.items.some((i) => i.categoryId === bobsCat().id))).toBe(true);
+  });
+
+  test("a driver can delete their account and the car stays whole", async () => {
+    share();
+    store.saveEvent("bob", car, null, { ...repair, items: [{ categoryId: bobsCat().id, description: null, cost: 70 }] });
+    const total = store.eventsFor("ann", car).length;
+    store.deleteUserCars("bob");
+    const { db } = await import("@/db");
+    const { user } = await import("@/db/schema");
+    db.delete(user).where(eq(user.id, "bob")).run();
+    expect(store.eventsFor("ann", car)).toHaveLength(total);
+    expect(store.eventsFor("ann", car).filter((e) => e.by === null).length).toBeGreaterThan(0);
+    expect(store.peopleFor("ann", car)).toHaveLength(1);
+  });
+});
+
 test("deleting an account's cars removes everything under them", () => {
-  store.deleteOwnedVehicles("ann");
+  store.createVehicle("cat", base);
+  store.deleteUserCars("ann");
   expect(store.garageFor("ann")).toEqual([]);
-  expect(store.garageFor("bob")).toHaveLength(1);
+  expect(store.garageFor("cat")).toHaveLength(1);
 });

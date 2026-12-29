@@ -233,3 +233,14 @@
   .saved-note { animation: none; }
   .link-hint.is-pending { animation: none; opacity: 0.12; }
 }
+
+/* On paper: only the page itself, dark on white whatever the screen's theme. */
+@media print {
+  :root { color-scheme: light; --page: #fff; --surface: #fff; --sunken: #f2f4f7; --ink: #14161a; --muted: #565e69; --line: #cdd2d9; }
+  body > :not(main), .no-print { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .print-plain { padding: 0 !important; border-radius: 0 !important; }
+  tr, li { break-inside: avoid; }
+  h2 { break-after: avoid; }
+}
+@page { margin: 16mm; }

@@ -20,7 +20,7 @@ export default async function Settings() {
           <section className={PANEL}><h2 className="mb-4">Units and currency</h2><PrefsForm initial={getPrefs(user.id)} /></section>
           <section className={PANEL}>
             <h2 className="mb-3">Cost categories</h2>
-            <Categories own={cats.filter((c) => c.userId).map((c) => ({ id: c.id, name: c.name }))} builtIn={cats.filter((c) => !c.userId).map((c) => c.name.toLowerCase())} />
+            <Categories own={cats.filter((c) => c.userId === user.id).map((c) => ({ id: c.id, name: c.name }))} builtIn={cats.filter((c) => !c.userId).map((c) => c.name.toLowerCase())} />
           </section>
         </div>
         <div className="space-y-4 sm:space-y-5">

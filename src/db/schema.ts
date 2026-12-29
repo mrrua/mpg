@@ -92,9 +92,22 @@ export const vehicleMembers = sqliteTable(
   {
     vehicleId: text("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ["owner"] }).notNull(),
+    role: text("role", { enum: ["owner", "driver"] }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.vehicleId, t.userId] }), index("member_user_idx").on(t.userId)],
+);
+
+/** A link that lets one more person into a car. Only a hash of its secret is kept. */
+export const invites = sqliteTable(
+  "invites",
+  {
+    id: text("id").primaryKey(),
+    tokenHash: text("token_hash").notNull().unique(),
+    vehicleId: text("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    invitedBy: text("invited_by").notNull().references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("invite_vehicle_idx").on(t.vehicleId)],
 );
 
 export const categories = sqliteTable(
@@ -135,6 +148,8 @@ export const events = sqliteTable(
     odometer: integer("odometer"),
     vendor: text("vendor"),
     notes: text("notes"),
+    /** Who logged it, for cars with more than one person. */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     importId: text("import_id").references(() => imports.id, { onDelete: "cascade" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },

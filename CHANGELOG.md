@@ -2,6 +2,14 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.6.0 (2026-12-29)
+
+- **Shared cars:** invite someone to a car with a link that works once, for 7 days. Everyone on it can log and edit entries, and you can see who logged what. Only the owner can edit, archive, delete or share the car
+- **Worth knowing:** the garage and each car point out what changed, such as a drop in fuel economy, a higher cost per mile than last year, a long gap in fill-ups, or your cheapest regular station
+- **Keep or replace:** compare the years ahead in your car with one you're considering, filled in from your own driving
+- **Sale report:** a car's service history on one page, to print or save as a PDF. Costs and the plate are left off unless you choose to show them
+- Deleting your account also deletes the cars you own for anyone you share them with. Cars others share with you stay with them
+
 ## 0.5.0 (2026-12-29)
 
 - **Reminders:** add an oil change, registration or anything else that comes round, by distance, by months or both. mpg estimates the date from how much you've been driving

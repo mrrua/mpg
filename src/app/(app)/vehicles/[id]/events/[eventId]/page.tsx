@@ -23,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
     <>
       <FormHead v={vehicle} title={`Edit ${NAMES[e.type]}`} />
       <EventForm
-        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id), e.type)} lastOdometer="" tank={null} prefs={prefs}
+        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id, vehicle.id), e.type)} lastOdometer="" tank={null} prefs={prefs}
         initial={{
           type: e.type, date: e.date, vendor: e.vendor ?? "", notes: e.notes ?? "",
           odometer: e.odometer === null ? "" : distanceInput(e.odometer, prefs.distanceUnit),

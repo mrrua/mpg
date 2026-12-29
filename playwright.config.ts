@@ -6,7 +6,7 @@ const data = (process.env.E2E_DATA ??= path.join(os.tmpdir(), `mpg-e2e-${Date.no
 
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 90_000,
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   workers: 2, // one per size, each with its own account
   use: { baseURL: "http://localhost:3100", channel: "chrome", trace: "retain-on-failure" },

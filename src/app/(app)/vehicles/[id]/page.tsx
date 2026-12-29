@@ -5,12 +5,14 @@ import { TrendChart } from "@/components/charts";
 import { BackLink, LinkHint } from "@/components/chrome";
 import { EntryRow, entryTotal } from "@/components/entry-list";
 import { Figure } from "@/components/figure";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { MileBar } from "@/components/mile-bar";
+import { NoteList } from "@/components/note-list";
 import { ReminderList } from "@/components/reminder-list";
 import { breakdown } from "@/lib/breakdown";
 import { chartSlots } from "@/lib/looks";
 import { monthOf } from "@/lib/metrics";
+import { notesFor } from "@/lib/notes";
 import { vehiclePage } from "@/lib/pages";
 import { reminderStates } from "@/lib/reminders";
 import { defaultFilter, garageFor, getCategories, type EventRecord } from "@/lib/store";
@@ -40,10 +42,14 @@ export default async function VehiclePage({ params, searchParams }: Props) {
   const base = `/vehicles/${v.id}`;
   const tanks = [...s.segments.values()].map((t) => ({ x: Date.parse(`${t.date}T00:00:00Z`), tank: efficiencyValue(t.distance, t.volume, prefs) }));
 
-  const due = reminderStates(v, new Date().toISOString().slice(0, 10));
+  const today = new Date().toISOString().slice(0, 10);
+  const due = reminderStates(v, today);
+
+  const others = v.people.filter((o) => o.id !== user.id);
+  const notes = v.archived ? [] : notesFor(v, filter, categories, prefs, today);
 
   const detail = (e: EventRecord) =>
-    [e.fuel ? formatVolume(e.fuel.volume, prefs) : e.odometer !== null && formatDistance(e.odometer, prefs), e.fuel && !e.fuel.fullTank && "partial", e.vendor].filter(Boolean).join(", ");
+    [e.fuel ? formatVolume(e.fuel.volume, prefs) : e.odometer !== null && formatDistance(e.odometer, prefs), e.fuel && !e.fuel.fullTank && "partial", e.vendor, e.by && e.createdBy !== user.id && `by ${e.by}`].filter(Boolean).join(", ");
   const aside = (e: EventRecord) => {
     const tank = s.segments.get(e.id);
     return tank && formatEfficiency(tank.distance, tank.volume, prefs);
@@ -54,12 +60,13 @@ export default async function VehiclePage({ params, searchParams }: Props) {
       <section data-paint={v.paint} className="painted -mx-4 -mt-5 overflow-hidden rounded-b-[32px] px-5 pt-3 sm:mx-0 sm:mt-0 sm:rounded-[32px] sm:px-10 sm:pt-6">
         <div className="flex items-center justify-between gap-4">
           <BackLink href="/garage">Garage</BackLink>
-          <Link className="btn btn-ghost min-h-11" href={`${base}/edit`}>Edit vehicle</Link>
+          {v.role === "owner" && <Link className="btn btn-ghost min-h-11" href={`${base}/edit`}>Edit vehicle</Link>}
         </div>
         <div className="md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-end md:gap-8">
           <div className="pt-4 md:pb-10">
             <h1 className="text-3xl break-words sm:text-4xl">{v.name}</h1>
             <p className="mt-1.5 text-lg">{[[v.year, v.make, v.model].filter(Boolean).join(" "), v.plate, v.archived && "Archived"].filter(Boolean).join(", ")}</p>
+            {others.length > 0 && <p className="mt-1">Shared with {new Intl.ListFormat("en-US").format(others.map((o) => o.name))}</p>}
             {s.costPer ? (
               <div className="mt-7">
                 <Figure className="[--max:6rem] sm:[--max:8rem]" data-testid="cost-per">{s.costPer}</Figure>
@@ -80,12 +87,17 @@ export default async function VehiclePage({ params, searchParams }: Props) {
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-start">
         <div className="space-y-4 sm:space-y-5 lg:order-2">
           {due.length > 0 && <ReminderList base={base} vehicleId={v.id} due={due} prefs={prefs} />}
+          {notes.length > 0 && (
+            <section className="panel p-5 sm:p-7">
+              <h2>Worth knowing</h2>
+              <NoteList notes={notes} />
+            </section>
+          )}
           {parts.length > 0 && (
             <section className="panel p-5 sm:p-7">
               <h2 className="mb-4">Where each {word} goes</h2>
               <MileBar parts={parts} unit={word} />
               <p className="mt-5 border-t border-line pt-4 text-sm text-muted">Everything except purchase and sale. <Link className="link link-tap text-ink" href={`/reports?v=${v.id}`}>Choose what counts</Link></p>
-              <p className="mt-2 text-sm"><Link className="link link-tap" href="/trip">Work out what a trip costs</Link></p>
             </section>
           )}
           <section className="panel p-5 sm:p-7">
@@ -109,6 +121,15 @@ export default async function VehiclePage({ params, searchParams }: Props) {
               <TrendChart rows={tanks} series={[{ key: "tank", name: v.name, slot: chartSlots(garage).get(v.id) ?? 1 }]} kind="number" x="day" currency={prefs.currency} />
             </section>
           )}
+          <section className="panel p-5 sm:p-7">
+            <h2 className="mb-2">More for this car</h2>
+            <ul>
+              <Tool href={`${base}/share`} icon="people" title="Share it" text={others.length ? "See who’s on this car" : "Let someone else log to this car"} />
+              <Tool href={`${base}/sale`} icon="page" title="Sale report" text="Its service history on a page for a buyer" />
+              <Tool href={`${base}/replace`} icon="swap" title="Keep or replace" text="Compare it with a car you’re considering" />
+              {!v.archived && <Tool href="/trip" icon="trip" title="Trip cost" text="What a drive costs in each of your cars" />}
+            </ul>
+          </section>
         </div>
 
         <section className="panel p-5 sm:p-7">
@@ -127,6 +148,19 @@ export default async function VehiclePage({ params, searchParams }: Props) {
         </section>
       </div>
     </>
+  );
+}
+
+function Tool({ href, icon, title, text }: { href: string; icon: IconName; title: string; text: string }) {
+  return (
+    <li>
+      <Link href={href} className="relative -mx-3 flex items-center gap-3.5 rounded-2xl px-3 py-2.5 hover:bg-sunken">
+        <span className="grid size-11 flex-none place-items-center rounded-[13px] bg-sunken"><Icon name={icon} /></span>
+        <span className="min-w-0 flex-1"><span className="block font-bold">{title}</span><span className="block text-sm text-muted">{text}</span></span>
+        <Icon name="next" className="size-4 text-muted" />
+        <LinkHint />
+      </Link>
+    </li>
   );
 }
 

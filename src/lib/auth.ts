@@ -7,7 +7,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { canSendMail, sendMail } from "./mail";
-import { deleteOwnedVehicles } from "./store";
+import { deleteUserCars } from "./store";
 
 const PRIVATE_NETWORKS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7";
 
@@ -37,7 +37,7 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) =>
       sendMail(user.email, "Confirm your email for mpg", `Confirm your email to open your garage:\n${url}\n\nIf you didn't create an account, ignore this email.`),
   },
-  user: { deleteUser: { enabled: true, beforeDelete: async (user) => deleteOwnedVehicles(user.id) } },
+  user: { deleteUser: { enabled: true, beforeDelete: async (user) => deleteUserCars(user.id) } },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production",
     customRules: { "/sign-up/email": { window: 600, max: 10 }, "/request-password-reset": { window: 600, max: 5 } },

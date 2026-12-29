@@ -6,6 +6,10 @@ Track fill-ups, service and other car costs, and see what each mile costs. Works
 - **Entries:** fill-ups, service visits with several lines, and other costs such as insurance
 - **Reminders:** service and bills that come round by distance, by months or both, with the due date estimated from recent driving
 - **Trip cost:** what a drive costs in each car, from its own fuel economy and the last price paid
+- **Shared cars:** invite people with a one-time link; everyone can log, only the owner can change the car
+- **Worth knowing:** points out fuel economy, costs and habits that changed, once there's enough history to tell
+- **Keep or replace:** the years ahead with this car against one you're considering
+- **Sale report:** a car's service history on one page, to print or save as a PDF
 - **Reports:** cost per mile, fuel economy and spending, filtered by date, vehicle and cost category
 - **CSV:** import in the layout of a downloadable example file, with a preview and undo; export whatever the filters show
 - **Units:** miles or kilometers, US gallons, UK gallons or liters, and a choice of currency

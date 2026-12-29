@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         vehicleId={vehicle.id} prefs={prefs} existing={eventKeys(user.id, vehicle.id)}
         start={{ date: vehicle.startDate, odometer: vehicle.startOdometer }}
         logged={eventsFor(user.id, vehicle.id).map(({ id, date, odometer, fuel }) => ({ id, date, odometer, fuel }))}
-        categories={getCategories(user.id).map((c) => ({ id: c.id, name: c.name }))}
+        categories={getCategories(user.id, vehicle.id).map((c) => ({ id: c.id, name: c.name }))}
       />
       {past.length > 0 && (
         <section className="panel mt-4 p-5 sm:mt-5 sm:p-7">

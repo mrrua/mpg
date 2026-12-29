@@ -25,7 +25,7 @@ async function fillUp(page: Page, date: string, odometer: string, amount: string
   await expect(page.getByTestId("saved")).toHaveText(tank ? `Fill-up saved: ${tank} MPG` : /^Fill-up saved/);
 }
 
-test("account, garage, entries, reports, import and undo", async ({ page }, info) => {
+test("account, garage, entries, reports, import and undo", async ({ page, browser }, info) => {
   const email = `${info.project.name}@example.com`;
   const first = "first-test-password";
   const second = "second-test-password";
@@ -157,6 +157,85 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     await page.getByLabel("People sharing").fill("2");
     await page.getByLabel("Price/gal").fill("3.50");
     await expect(page.getByTestId("trip")).toContainText("$22.50in fuel, $11.25 each");
+  });
+
+  await test.step("notes, keep or replace, and the sale report", async () => {
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
+    await page.getByRole("link", { name: /^Keep or replace/ }).click();
+    for (const [i, now, later, mpg] of [[0, "10000", "5000", "31.1"], [1, "30,000", "15000", "50"]] as const) {
+      await page.getByLabel(i ? "Price (USD)" : "Worth today").fill(now);
+      await page.getByLabel("Worth after").nth(i).fill(later);
+      await page.getByLabel("MPG").nth(i).fill(mpg);
+      await page.getByLabel("Other costs a year").nth(i).fill("1000");
+    }
+    await page.getByLabel("Driven a year").fill("12,000");
+    await page.getByLabel(/^Fuel price/).fill("3.11");
+    // Keep: 5,000 lost + 6,000 fuel + 5,000 other. New: 15,000 + 3,732 + 5,000.
+    await expect(page.getByRole("status").filter({ hasText: "Keeping Wagon" })).toHaveText("Keeping Wagon costs $7,732 less over 5 years.");
+    await expect(page.getByTestId("keep")).toContainText("26.7¢");
+    await page.getByRole("link", { name: "Wagon" }).click();
+    await page.getByRole("link", { name: /^Sale report/ }).click();
+    const report = page.getByRole("article", { name: "Report" });
+    await expect(report.getByText(/Two tires/).filter({ visible: true }).first()).toBeVisible();
+    await expect(report).not.toContainText("$");
+    await page.getByLabel("Show what the work cost").check();
+    await expect(report).toContainText("$300.00");
+    await page.getByLabel("About the car").fill("One owner");
+    await page.emulateMedia({ media: "print" });
+    await expect(report).toContainText("One owner");
+    await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+    await expect(report.getByRole("table")).toBeVisible();
+    await page.emulateMedia({ media: null });
+  });
+
+  await test.step("share the car with someone who has no account yet", async () => {
+    await page.getByRole("link", { name: "Wagon" }).click();
+    await page.getByRole("link", { name: /^Share it/ }).click();
+    await page.getByRole("button", { name: "Make an invite link" }).click();
+    const link = await page.getByLabel("Invite link").inputValue();
+    const guest = await browser.newContext({ baseURL: new URL(link).origin });
+    const other = await guest.newPage();
+    const theirs = `guest-${info.project.name}@example.com`;
+    await other.goto(link);
+    await expect(other.getByRole("heading", { name: "Test Driver wants to share a car with you" })).toBeVisible();
+    await other.getByRole("link", { name: "Create an account to join" }).click();
+    await other.getByLabel("Name").fill("Sam Guest");
+    await other.getByLabel("Email").fill(theirs);
+    await other.getByLabel("Password").fill(first);
+    await other.getByRole("button", { name: "Create account" }).click();
+    await expect(other.getByText("open the invite")).toBeVisible();
+    await other.goto(await mailLink(theirs, /Confirm/));
+    await other.getByRole("button", { name: "Add Wagon to my garage" }).click();
+    await expect(other.getByText("Shared with Test Driver")).toBeVisible();
+    await expect(other.getByRole("link", { name: "Edit vehicle" })).toBeHidden();
+    await other.goto(`${other.url()}/edit`);
+    await expect(other.getByRole("heading", { name: "That page isn’t here" })).toBeVisible();
+    await other.goto("/garage");
+    await other.getByRole("link", { name: "Wagon", exact: true }).click();
+    await other.getByRole("link", { name: "Add other cost" }).click();
+    await other.getByLabel("Description").fill("Car wash");
+    await other.getByLabel("Cost").fill("0");
+    await other.getByRole("button", { name: "Save cost" }).click();
+    await expect(other.getByRole("link", { name: /Car wash/ })).toBeVisible();
+    await other.goto(link);
+    await expect(other.getByRole("heading", { name: "This link doesn’t work any more" })).toBeVisible();
+
+    // The owner sees who logged it, then takes them off the car.
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
+    await expect(page.getByRole("link", { name: /Car wash.*by Sam Guest/ })).toBeVisible();
+    await page.getByRole("link", { name: /Car wash/ }).click();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await page.getByRole("link", { name: /^Share it/ }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Remove Sam Guest" }).click();
+    await expect(page.getByText("Sam Guest", { exact: true })).toBeHidden();
+    await other.goto("/garage");
+    await expect(other.getByRole("heading", { name: "Your garage is empty" })).toBeVisible();
+    await guest.close();
   });
 
   await test.step("import a CSV, then undo it", async () => {

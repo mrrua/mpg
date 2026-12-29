@@ -76,6 +76,28 @@ export async function deleteVehicle(vehicleId: string) {
   return run((userId) => (store.deleteVehicle(userId, id.parse(vehicleId)), {}));
 }
 
+/* ---- Sharing ---- */
+
+export async function createInvite(vehicleId: string) {
+  return run((userId) => ({ token: store.createInvite(userId, id.parse(vehicleId)) }));
+}
+
+export async function cancelInvite(vehicleId: string, inviteId: string) {
+  return run((userId) => (store.cancelInvite(userId, id.parse(vehicleId), id.parse(inviteId)), {}));
+}
+
+export async function acceptInvite(token: string) {
+  return run((userId) => ({ vehicleId: store.acceptInvite(userId, id.parse(token)) }));
+}
+
+export async function removePerson(vehicleId: string, personId: string) {
+  return run((userId) => (store.removePerson(userId, id.parse(vehicleId), id.parse(personId)), {}));
+}
+
+export async function leaveVehicle(vehicleId: string) {
+  return run((userId) => (store.removePerson(userId, id.parse(vehicleId), userId), {}));
+}
+
 /* ---- Events ---- */
 
 const eventInput = z.object({
@@ -193,7 +215,7 @@ export async function importCsv(vehicleId: string, input: ImportInput) {
   return run((userId) => {
     const { fileName, options, rows, skipErrors, skipDuplicates } = importInput.parse(input);
     const existing = new Set(store.eventKeys(userId, id.parse(vehicleId)));
-    const cats = store.getCategories(userId);
+    const cats = store.getCategories(userId, vehicleId);
     const good: ParsedRow[] = [];
     rows.forEach((raw, i) => {
       const r = parseRow(raw, options, cats);

@@ -71,10 +71,11 @@ export default async function Home() {
       </div>
 
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
-        <h2 className="max-w-3xl text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl">Already keep a spreadsheet? Import it</h2>
+        <h2 className="max-w-3xl text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl">Put your records to work</h2>
         <div className="mt-6 grid gap-x-16 gap-y-4 text-lg md:grid-cols-2">
-          <p>Copy your records into our example file, check the rows before they’re saved, and undo it if something’s off. You can export your history to CSV any time.</p>
+          <p>Already keep a spreadsheet? Copy it into our example file, check the rows before they’re saved, and undo it if something’s off. You can export your history to CSV any time.</p>
           <p>Set reminders for an oil change or registration, and mpg works out when each is due from how much you drive. Planning a drive? See what it costs in each of your cars.</p>
+          <p>Share a car so everyone who drives it can log to it. When it’s time to sell, print its service history for the buyer, or compare keeping it with buying another.</p>
           <p>mpg runs in any browser, and you can add it to your phone’s home screen. Use miles or kilometers, gallons or liters.</p>
         </div>
       </section>

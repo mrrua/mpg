@@ -21,7 +21,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const garage = garageFor(user.id);
   const v = garage.find((g) => g.id === vehicle.id)!;
   const cars = garage.filter((g) => !g.archived || g.id === v.id);
-  const all = getCategories(user.id);
+  const all = getCategories(user.id, vehicle.id);
   // Logging a reminder starts with its name filled in, which is also what restarts it.
   const due = v.reminders.find((r) => r.id === reminder);
   const before = due && lastMatch(due.name, v.events);

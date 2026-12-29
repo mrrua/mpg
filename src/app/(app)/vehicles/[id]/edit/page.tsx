@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ArchiveButton } from "@/components/archive-button";
 import { ConfirmButton } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Edit vehicle" };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { vehicle: v, prefs } = await vehiclePage(params);
+  if (v.role !== "owner") notFound();
   return (
     <>
       <VehicleForm
@@ -26,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <ArchiveButton id={v.id} archived={v.archived} />
         <ConfirmButton
           label="Delete vehicle" confirm="Delete it all" after="/garage" action={deleteVehicle.bind(null, v.id)}
-          question={`Delete ${v.name} and its whole history? This can’t be undone.`}
+          question={`Delete ${v.name} and its whole history, for everyone on it? This can’t be undone.`}
         />
       </section>
     </>
