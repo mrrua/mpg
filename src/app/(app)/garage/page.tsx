@@ -10,6 +10,7 @@ import { Icon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { chartSlots } from "@/lib/looks";
 import { costIn } from "@/lib/metrics";
+import { reminderStates, reminderText } from "@/lib/reminders";
 import { defaultFilter, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
 import { summarize } from "@/lib/summary";
 import { distanceWord, formatDistance, fromMilli } from "@/lib/units";
@@ -38,9 +39,11 @@ export default async function Garage() {
     </section>
   );
 
+  const today = new Date().toISOString().slice(0, 10);
   const single = active.length === 1;
   const card = (v: GarageVehicle) => {
     const s = summarize(v.metric, filter, prefs);
+    const due = v.archived ? [] : reminderStates(v, today).filter((r) => r.state !== "later");
     const details = [v.year, v.make, v.model].filter(Boolean).join(" ");
     return (
       <li key={v.id} data-paint={v.paint} className={`painted relative flex flex-col overflow-hidden rounded-[28px] p-5 sm:p-7 ${single ? "md:grid md:grid-cols-[2fr_3fr] md:grid-rows-[auto_1fr] md:gap-x-8 md:gap-y-6 lg:gap-x-10" : ""}`}>
@@ -61,6 +64,12 @@ export default async function Garage() {
           <span>{s.lastEfficiency ? <>{s.lastEfficiency}<span className="font-normal"> last tank</span></> : "No fuel economy yet"}</span>
           <span className="num">{formatDistance(s.odometer, prefs)}</span>
         </p>
+        {due.length > 0 && (
+          <p className="mt-3 flex items-start gap-2.5 rounded-2xl bg-on-paint px-3.5 py-2.5 text-paint">
+            <Icon name="service" className="mt-0.5 size-5" />
+            <span className="min-w-0 break-words"><strong>{due[0].name}.</strong> {reminderText(due[0], prefs)}{due.length > 1 && `, and ${due.length - 1} more`}</span>
+          </p>
+        )}
       </li>
     );
   };
@@ -85,7 +94,10 @@ export default async function Garage() {
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1>Garage</h1>
-        <Link className="btn" href="/vehicles/new">Add a vehicle</Link>
+        <div className="flex gap-2.5">
+          {active.length > 0 && <Link className="btn" href="/trip">Trip cost</Link>}
+          <Link className="btn" href="/vehicles/new">Add a vehicle</Link>
+        </div>
       </div>
       <ul className={grid}>{active.map(card)}</ul>
 

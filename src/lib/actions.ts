@@ -6,7 +6,7 @@ import { requireUser } from "./auth";
 import { duplicateKey, FIELDS, parseRow, type ParsedRow } from "./csv";
 import { parseEntry } from "./entry";
 import { BODIES, PAINTS } from "./looks";
-import { odometerConflict, readings } from "./metrics";
+import { addDays, odometerConflict, readings } from "./metrics";
 import * as store from "./store";
 import { CURRENCIES, formatDate, formatDistance, toMetres, toMilli, toMillilitres } from "./units";
 
@@ -135,6 +135,40 @@ export async function saveEvent(vehicleId: string, eventId: string | null, input
 
 export async function deleteEvent(vehicleId: string, eventId: string) {
   return run((userId) => (store.deleteEvent(userId, id.parse(vehicleId), id.parse(eventId)), {}));
+}
+
+/* ---- Reminders ---- */
+
+const reminderInput = z.object({
+  name: z.string().trim().min(1, "Say what the reminder is for.").max(60, "Keep the name under 60 characters.")
+    .refine((s) => /[\p{L}\p{N}]/u.test(s), "Use some letters in the name."),
+  everyDistance: z.string().max(30),
+  everyMonths: z.string().trim().refine((s) => !s || (/^\d{1,3}$/.test(s) && +s >= 1 && +s <= 120), "Months should be a whole number from 1 to 120."),
+  /** Null when the history already says when it was last done. */
+  last: z.object({ date, odometer: z.string().max(30) }).nullable(),
+});
+export type ReminderInput = z.input<typeof reminderInput>;
+
+export async function saveReminder(vehicleId: string, reminderId: string | null, input: ReminderInput) {
+  return run((userId) => {
+    const r = reminderInput.parse(input);
+    const { distanceUnit } = store.getPrefs(userId);
+    const distance = (label: string, s: string) => (s.trim() ? toMetres(number(label, "thousands").parse(s), distanceUnit) : null);
+    const everyDistance = distance("Distance", r.everyDistance);
+    if (everyDistance === 0) throw new UserError("The distance should be more than zero.");
+    if (!everyDistance && !r.everyMonths) throw new UserError("Enter a distance, a number of months, or both.");
+    // A day's grace, since the server's clock may be behind the person's.
+    if (r.last && r.last.date > addDays(new Date().toISOString().slice(0, 10), 1)) throw new UserError("The last time can’t be in the future.");
+    store.saveReminder(userId, id.parse(vehicleId), reminderId && id.parse(reminderId), {
+      name: r.name, everyDistance, everyMonths: r.everyMonths ? Number(r.everyMonths) : null,
+      lastDate: r.last?.date ?? null, lastOdometer: r.last ? distance("Odometer", r.last.odometer) : null,
+    });
+    return {};
+  });
+}
+
+export async function deleteReminder(vehicleId: string, reminderId: string) {
+  return run((userId) => (store.deleteReminder(userId, id.parse(vehicleId), id.parse(reminderId)), {}));
 }
 
 /* ---- Import ---- */

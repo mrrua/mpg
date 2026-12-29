@@ -15,6 +15,13 @@
       "when": 1798418541545,
       "tag": "0001_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798551496558,
+      "tag": "0002_reminders",
+      "breakpoints": true
     }
   ]
 }

@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { Brand, LinkHint } from "./chrome";
 import { Icon, type IconName } from "./icons";
 
-const TABS: { href: string; label: string; also?: string; icon: IconName }[] = [
-  { href: "/garage", label: "Garage", also: "/vehicles", icon: "garage" },
+const TABS: { href: string; label: string; also?: string[]; icon: IconName }[] = [
+  { href: "/garage", label: "Garage", also: ["/vehicles", "/trip"], icon: "garage" },
   { href: "/reports", label: "Reports", icon: "reports" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
@@ -26,7 +26,7 @@ export function Nav() {
       <nav aria-label="Main" className="pointer-events-auto relative flex flex-1 gap-1 rounded-[24px] p-1.5 sm:flex-none">
         <span className="glass absolute inset-0 rounded-[inherit] sm:hidden" aria-hidden />
         {TABS.map((t) => {
-          const on = path.startsWith(t.href) || (t.also && path.startsWith(t.also));
+          const on = path.startsWith(t.href) || t.also?.some((a) => path.startsWith(a));
           return (
             <Link
               key={t.href} href={t.href} aria-current={on ? "page" : undefined}

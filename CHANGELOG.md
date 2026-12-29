@@ -2,6 +2,14 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.5.0 (2026-12-29)
+
+- **Reminders:** add an oil change, registration or anything else that comes round, by distance, by months or both. mpg estimates the date from how much you've been driving
+- Reminders find the last time in your history, and start over when you log an entry with that name
+- The garage shows what's due soon or overdue on each car. **Log it** opens an entry with the details filled in
+- Add a reminder to your calendar to get an alert that morning. mpg itself doesn't send notifications
+- **Trip cost:** enter a distance to see what a drive costs in each of your cars, with there and back, your own fuel price, and a split between people. Open it from the garage
+
 ## 0.4.0 (2026-12-28)
 
 - **Breaking:** CSV files now need the headings from the example file. Matching your own columns is gone, so copy older records into the example before importing. Files exported from mpg still work

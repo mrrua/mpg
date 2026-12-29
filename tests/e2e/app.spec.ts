@@ -110,6 +110,55 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
     expect((await csv.text()).trim().split("\n")).toHaveLength(4);
   });
 
+  await test.step("a reminder counts from the history, shows in the garage, and starts an entry", async () => {
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
+    await page.getByRole("link", { name: "Add a reminder" }).click();
+    await page.getByRole("button", { name: "Oil change" }).click();
+    await expect(page.getByText("Feb 20, 2026, from your history.")).toBeVisible();
+    await page.getByRole("button", { name: "Add reminder" }).click();
+    await expect(page.getByText("Enter a distance, a number of months, or both.")).toBeVisible();
+    await page.getByLabel("Every (mi)").fill("5,000");
+    await page.getByRole("button", { name: "Add reminder" }).click();
+    // Between 50,600 on Feb 10 and 51,000 on Mar 10. The last reading is too old to guess a date from.
+    await expect(page.getByText("Due at 55,743 mi")).toBeVisible();
+    await page.getByRole("link", { name: "Edit Oil change" }).click();
+    await page.getByLabel("Every (months)").fill("1");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Was due Mar 20, 2026")).toBeVisible();
+    await page.goto("/garage");
+    await expect(page.getByText("Oil change. Was due Mar 20, 2026")).toBeVisible();
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
+    await page.getByRole("link", { name: "Log Oil change" }).click();
+    await expect(page.getByLabel("Description")).toHaveValue("Oil change");
+    await page.getByLabel("Cost").fill("0");
+    await page.getByRole("button", { name: "Save service" }).click();
+    await expect(page.getByRole("link", { name: "Add Oil change to calendar" })).toBeVisible();
+    const ics = await page.request.get((await page.getByRole("link", { name: "Add Oil change to calendar" }).getAttribute("href"))!);
+    expect(await ics.text()).toContain("SUMMARY:Oil change: Wagon");
+    // Deleting that entry puts the reminder back where it was.
+    await page.getByRole("link", { name: /^Oil change.*\$0\.00/ }).click();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await expect(page.getByText("Was due Mar 20, 2026")).toBeVisible();
+    await page.getByRole("link", { name: "Edit Oil change" }).click();
+    await page.getByRole("button", { name: "Delete reminder" }).click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
+    await expect(page.getByText("Was due Mar 20, 2026")).toBeHidden();
+  });
+
+  await test.step("trip cost", async () => {
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Trip cost" }).click();
+    // 700 miles on 22.5 gallons, at the last $3.04.
+    await expect(page.getByTestId("trip")).toContainText("$9.77");
+    await page.getByLabel("There and back").check();
+    await page.getByLabel("People sharing").fill("2");
+    await page.getByLabel("Price/gal").fill("3.50");
+    await expect(page.getByTestId("trip")).toContainText("$22.50in fuel, $11.25 each");
+  });
+
   await test.step("import a CSV, then undo it", async () => {
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Garage" }).click();
     await page.getByRole("link", { name: "Wagon", exact: true }).click();
@@ -205,7 +254,7 @@ test("account, garage, entries, reports, import and undo", async ({ page }, info
   await test.step("no sideways scrolling", async () => {
     await page.goto("/");
     await expect(page).toHaveURL(/garage/);
-    for (const url of ["/garage", "/reports", "/settings", "/vehicles/new"]) {
+    for (const url of ["/garage", "/reports", "/settings", "/vehicles/new", "/trip"]) {
       await page.goto(url);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), url).toBeLessThanOrEqual(0);
     }

@@ -14,6 +14,7 @@ let access: Access;
 let car: string;
 const base = { name: "Truck", year: null, make: null, model: null, plate: null, body: "pickup", paint: "red", startDate: "2026-01-01", startOdometer: 0 };
 const repair = { type: "service" as const, date: "2026-01-02", odometer: null, vendor: null, notes: null, fuel: null, items: [{ categoryId: "repair", description: "Belt", cost: 1000 }] };
+const oil = { name: "Oil change", everyDistance: 8000000, everyMonths: 6, lastDate: null, lastOdometer: null };
 
 beforeAll(async () => {
   (await import("../../scripts/migrate.mjs" as string)).runMigrations();
@@ -42,6 +43,8 @@ test("one person can't see or change another's car", () => {
     () => store.importRows("bob", car, "x.csv", []),
     () => store.importsFor("bob", car),
     () => store.undoImport("bob", car, "x"),
+    () => store.saveReminder("bob", car, null, oil),
+    () => store.deleteReminder("bob", car, "x"),
   ]) expect(attempt).toThrow(access.UserError);
 });
 
@@ -51,6 +54,20 @@ test("an entry can't be reached through a different car", () => {
   store.deleteEvent("bob", bobs, event.id);
   expect(() => store.saveEvent("bob", bobs, event.id, repair)).toThrow(access.UserError);
   expect(store.eventsFor("ann", car)).toHaveLength(1);
+});
+
+test("a reminder can't be reached through a different car", () => {
+  store.saveReminder("ann", car, null, oil);
+  const mine = () => store.garageFor("ann")[0].reminders;
+  expect(mine()).toMatchObject([oil]);
+  const bobs = store.garageFor("bob")[0].id;
+  expect(() => store.saveReminder("bob", bobs, mine()[0].id, { ...oil, name: "Mine" })).toThrow(access.UserError);
+  store.deleteReminder("bob", bobs, mine()[0].id);
+  expect(mine()).toMatchObject([oil]);
+  store.saveReminder("ann", car, mine()[0].id, { ...oil, name: "Oil" });
+  expect(mine()[0].name).toBe("Oil");
+  store.deleteReminder("ann", car, mine()[0].id);
+  expect(mine()).toEqual([]);
 });
 
 test("private categories stay private, and can't be deleted while used", () => {

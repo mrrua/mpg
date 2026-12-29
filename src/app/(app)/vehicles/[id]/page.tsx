@@ -7,10 +7,12 @@ import { EntryRow, entryTotal } from "@/components/entry-list";
 import { Figure } from "@/components/figure";
 import { Icon } from "@/components/icons";
 import { MileBar } from "@/components/mile-bar";
+import { ReminderList } from "@/components/reminder-list";
 import { breakdown } from "@/lib/breakdown";
 import { chartSlots } from "@/lib/looks";
 import { monthOf } from "@/lib/metrics";
 import { vehiclePage } from "@/lib/pages";
+import { reminderStates } from "@/lib/reminders";
 import { defaultFilter, garageFor, getCategories, type EventRecord } from "@/lib/store";
 import { summarize } from "@/lib/summary";
 import { distanceWord, efficiencyLabel, efficiencyValue, formatDistance, formatEfficiency, formatMoney, formatMonth, formatVolume } from "@/lib/units";
@@ -37,6 +39,8 @@ export default async function VehiclePage({ params, searchParams }: Props) {
   const word = distanceWord(prefs.distanceUnit);
   const base = `/vehicles/${v.id}`;
   const tanks = [...s.segments.values()].map((t) => ({ x: Date.parse(`${t.date}T00:00:00Z`), tank: efficiencyValue(t.distance, t.volume, prefs) }));
+
+  const due = reminderStates(v, new Date().toISOString().slice(0, 10));
 
   const detail = (e: EventRecord) =>
     [e.fuel ? formatVolume(e.fuel.volume, prefs) : e.odometer !== null && formatDistance(e.odometer, prefs), e.fuel && !e.fuel.fullTank && "partial", e.vendor].filter(Boolean).join(", ");
@@ -75,11 +79,13 @@ export default async function VehiclePage({ params, searchParams }: Props) {
 
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-start">
         <div className="space-y-4 sm:space-y-5 lg:order-2">
+          {due.length > 0 && <ReminderList base={base} vehicleId={v.id} due={due} prefs={prefs} />}
           {parts.length > 0 && (
             <section className="panel p-5 sm:p-7">
               <h2 className="mb-4">Where each {word} goes</h2>
               <MileBar parts={parts} unit={word} />
               <p className="mt-5 border-t border-line pt-4 text-sm text-muted">Everything except purchase and sale. <Link className="link link-tap text-ink" href={`/reports?v=${v.id}`}>Choose what counts</Link></p>
+              <p className="mt-2 text-sm"><Link className="link link-tap" href="/trip">Work out what a trip costs</Link></p>
             </section>
           )}
           <section className="panel p-5 sm:p-7">
@@ -90,6 +96,13 @@ export default async function VehiclePage({ params, searchParams }: Props) {
               <Stat label="Spent so far" value={formatMoney(s.spent, prefs, { whole: true })} />
             </dl>
           </section>
+          {!due.length && !v.archived && (
+            <section className="panel p-5 sm:p-7">
+              <h2>Reminders</h2>
+              <p className="mt-1 mb-4 text-muted">Add an oil change, registration or anything else that comes round. mpg works out when it’s due from how much you drive.</p>
+              <Link className="btn" href={`${base}/reminders/new`}>Add a reminder</Link>
+            </section>
+          )}
           {tanks.length > 1 && (
             <section className="panel min-w-0 p-5 sm:p-7">
               <h2 className="mb-4">{efficiencyLabel(prefs)}, tank by tank</h2>

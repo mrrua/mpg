@@ -74,6 +74,7 @@ export default async function Home() {
         <h2 className="max-w-3xl text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl">Already keep a spreadsheet? Import it</h2>
         <div className="mt-6 grid gap-x-16 gap-y-4 text-lg md:grid-cols-2">
           <p>Copy your records into our example file, check the rows before they’re saved, and undo it if something’s off. You can export your history to CSV any time.</p>
+          <p>Set reminders for an oil change or registration, and mpg works out when each is due from how much you drive. Planning a drive? See what it costs in each of your cars.</p>
           <p>mpg runs in any browser, and you can add it to your phone’s home screen. Use miles or kilometers, gallons or liters.</p>
         </div>
       </section>

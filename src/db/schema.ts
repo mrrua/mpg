@@ -160,3 +160,21 @@ export const eventItems = sqliteTable(
   },
   (t) => [index("item_event_idx").on(t.eventId), index("item_category_idx").on(t.categoryId)],
 );
+
+/** Work that comes round again, by distance, by time, or whichever comes first. */
+export const reminders = sqliteTable(
+  "reminders",
+  {
+    id: text("id").primaryKey(),
+    vehicleId: text("vehicle_id").notNull().references(() => vehicles.id, { onDelete: "cascade" }),
+    /** Also what's looked for in entry descriptions, to know when it was last done. */
+    name: text("name").notNull(),
+    everyDistance: integer("every_distance"),
+    everyMonths: integer("every_months"),
+    /** When it was last done, if that isn't in the history. */
+    lastDate: text("last_date"),
+    lastOdometer: integer("last_odometer"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("reminder_vehicle_idx").on(t.vehicleId)],
+);

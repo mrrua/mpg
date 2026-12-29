@@ -2,10 +2,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, eventItems, events, fuelDetails, imports, preferences, vehicleMembers, vehicles } from "@/db/schema";
+import { categories, eventItems, events, fuelDetails, imports, preferences, reminders, vehicleMembers, vehicles } from "@/db/schema";
 import { mustHaveVehicle, UserError, vehiclesFor, type Vehicle } from "./access";
 import { duplicateKey, type ParsedRow } from "./csv";
 import type { MetricVehicle } from "./metrics";
+import type { Reminder } from "./reminders";
 import { DEFAULT_PREFS, type Prefs } from "./units";
 
 /* ---- Preferences and categories ---- */
@@ -195,19 +196,40 @@ export function undoImport(userId: string, vehicleId: string, importId: string) 
   db.delete(imports).where(and(eq(imports.id, importId), eq(imports.vehicleId, vehicleId))).run();
 }
 
+/* ---- Reminders ---- */
+
+export type ReminderFields = Omit<Reminder, "id" | "createdOn">;
+
+export function saveReminder(userId: string, vehicleId: string, reminderId: string | null, f: ReminderFields) {
+  mustHaveVehicle(userId, vehicleId);
+  if (!reminderId) return void db.insert(reminders).values({ id: randomUUID(), vehicleId, ...f, createdAt: new Date() }).run();
+  const { changes } = db.update(reminders).set(f).where(and(eq(reminders.id, reminderId), eq(reminders.vehicleId, vehicleId))).run();
+  if (!changes) throw new UserError("That reminder was already deleted.");
+}
+
+export function deleteReminder(userId: string, vehicleId: string, reminderId: string) {
+  mustHaveVehicle(userId, vehicleId);
+  db.delete(reminders).where(and(eq(reminders.id, reminderId), eq(reminders.vehicleId, vehicleId))).run();
+}
+
 /* ---- For the calculations ---- */
 
-export type GarageVehicle = Vehicle & { metric: MetricVehicle; events: EventRecord[] };
+export type GarageVehicle = Vehicle & { metric: MetricVehicle; events: EventRecord[]; reminders: Reminder[] };
 
 export function garageFor(userId: string): GarageVehicle[] {
   const list = vehiclesFor(userId);
   const credit = new Set(getCategories(userId).filter((c) => c.credit).map((c) => c.id));
   const byVehicle = Map.groupBy(loadEvents(list.map((v) => v.id)), (e) => e.vehicleId);
+  const due = Map.groupBy(
+    db.select().from(reminders).where(inArray(reminders.vehicleId, list.map((v) => v.id))).orderBy(asc(reminders.createdAt)).all(),
+    (r) => r.vehicleId,
+  );
   return list.map((v) => {
     const own = byVehicle.get(v.id) ?? [];
     return {
       ...v,
       events: own,
+      reminders: (due.get(v.id) ?? []).map(({ vehicleId: _, createdAt, ...r }) => ({ ...r, createdOn: createdAt.toISOString().slice(0, 10) })),
       metric: {
         startDate: v.startDate,
         startOdometer: v.startOdometer,
