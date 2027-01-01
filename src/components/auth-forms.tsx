@@ -18,7 +18,8 @@ function useAuthForm() {
       const { error } = await work();
       if (!error) return true;
       setError(
-        error.status === 429 ? "Too many tries. Wait a minute, then try again."
+        error.code === "TOO_MANY_PASSWORDS" && error.message ? error.message
+        : error.status === 429 ? "Too many tries. Wait a minute, then try again."
         : error.code === "EMAIL_NOT_VERIFIED" ? "Confirm your email first. We just sent you a new link."
         : error.code === "INVALID_EMAIL_OR_PASSWORD" ? "That email and password don’t match."
         : error.code === "INVALID_TOKEN" ? "That link has expired. Ask for a new one."

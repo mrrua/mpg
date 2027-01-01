@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.7.2 (2027-01-01)
+
+- Your account is better protected against someone guessing its password. After ten wrong passwords in a row, each further try has to wait, up to 15 minutes
+- A phone or computer you've logged in on before is counted separately, so someone else's wrong guesses don't keep you out there
+
 ## 0.7.1 (2027-01-01)
 
 - You stay logged in for 60 days after you last used mpg. It used to log everyone out a week after logging in, however often they used it

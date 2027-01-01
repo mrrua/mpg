@@ -60,6 +60,13 @@ export const verification = sqliteTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/** Recent tries at a password, by account or by a device that has logged in before. Only hashes are kept. */
+export const loginAttempts = sqliteTable("login_attempts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  lastAt: integer("last_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /* ---- The app ----
  * Distances are metres, volumes millilitres, money thousandths of the
  * currency's main unit, dates YYYY-MM-DD. Units only affect display. */
