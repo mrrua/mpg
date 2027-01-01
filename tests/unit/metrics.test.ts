@@ -103,3 +103,9 @@ test("monthly series", () => {
   expect(r[2]).toBe(1);
   expect(spendByMonth([v], all, set("repair"), months).map((m) => m.get("repair") ?? 0)).toEqual([100, 0, 200]);
 });
+
+test("an entry dated thousands of years out doesn't stretch the months", () => {
+  const e = (id: string, date: string) => ({ id, date, odometer: null, fuel: null, items: [] });
+  const v = { startDate: "2026-01-01", startOdometer: 0, events: [e("a", "2026-03-05"), e("b", "9999-12-31"), e("c", "0100-01-01")] };
+  expect(monthsIn([v], { from: null, to: null })).toEqual(["2026-01", "2026-02", "2026-03"]);
+});

@@ -1,3 +1,4 @@
+import { plausibleDate } from "./entry";
 import { addDays, type Range } from "./metrics";
 
 export const PRESETS = [
@@ -15,7 +16,7 @@ export type Filters = { preset: Preset; range: Range; vehicles: string[]; catego
 type Params = Record<string, string | string[] | undefined>;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const isoDate = (s: string | undefined) => (s && ISO.test(s) && !Number.isNaN(Date.parse(s)) ? s : null);
+const isoDate = (s: string | undefined) => (s && ISO.test(s) && plausibleDate(s) && !Number.isNaN(Date.parse(s)) ? s : null);
 
 export function readFilters(params: Params, vehicles: string[], categories: { id: string; onByDefault: boolean }[], today = new Date().toISOString().slice(0, 10)): Filters {
   const get = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : undefined);

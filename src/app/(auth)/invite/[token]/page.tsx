@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Car } from "@/components/car";
 import { JoinButton } from "@/components/invite";
 import { currentUser } from "@/lib/auth";
-import { nextPage, withNext } from "@/lib/next-page";
+import { invitePage, withNext } from "@/lib/next-page";
 import { getPrefs, readInvite } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Invite", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const next = nextPage(`/invite/${token}`);
+  const next = invitePage(`/invite/${token}`);
   const invite = next ? readInvite(token) : null;
   const user = await currentUser();
   if (!invite) return (

@@ -7,6 +7,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { canSendMail, sendMail } from "./mail";
+import { nextPage, PATH_HEADER, withNext } from "./next-page";
 import { deleteUserCars } from "./store";
 
 const PRIVATE_NETWORKS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8,::1/128,fc00::/7";
@@ -37,6 +38,8 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) =>
       sendMail(user.email, "Confirm your email for mpg", `Confirm your email to open your garage:\n${url}\n\nIf you didn't create an account, ignore this email.`),
   },
+  // Renewed whenever the app is opened, by components/keep-login. Long enough for people who only log fill-ups.
+  session: { expiresIn: 60 * 60 * 24 * 60, updateAge: 60 * 60 * 24 },
   user: { deleteUser: { enabled: true, beforeDelete: async (user) => deleteUserCars(user.id) } },
   rateLimit: {
     enabled: process.env.NODE_ENV === "production",
@@ -47,8 +50,13 @@ export const auth = betterAuth({
   },
 });
 
-export const currentUser = cache(async () => (await auth.api.getSession({ headers: await headers() }))?.user ?? null);
+/** Pages can't set cookies. Renewing here would move the date in the database but not in the browser, which then logs people out anyway. */
+export const currentUser = cache(async () => (await auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } }))?.user ?? null);
 
 export async function requireUser() {
-  return (await currentUser()) ?? redirect("/login");
+  const user = await currentUser();
+  if (user) return user;
+  const path = nextPage((await headers()).get(PATH_HEADER));
+  // The garage is where logging in leads anyway.
+  redirect(`/login${withNext(path === "/garage" ? undefined : path)}`);
 }

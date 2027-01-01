@@ -1,3 +1,4 @@
+import { KeepLogin } from "@/components/keep-login";
 import { Nav } from "@/components/nav";
 import { SavedNote } from "@/components/saved-note";
 import { requireUser } from "@/lib/auth";
@@ -10,6 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Nav />
       <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-6xl px-4 pt-5 pb-32 sm:px-6 sm:pt-7 sm:pb-20">{children}</main>
       <SavedNote />
+      <KeepLogin />
     </>
   );
 }

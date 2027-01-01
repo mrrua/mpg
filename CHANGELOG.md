@@ -2,6 +2,13 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.7.1 (2027-01-01)
+
+- You stay logged in for 60 days after you last used mpg. It used to log everyone out a week after logging in, however often they used it
+- If you do have to log in again, you go back to the page you were opening, such as a new fill-up
+- On a phone, the save button stays in view while you add or edit an entry or a reminder. If something needs checking, the message scrolls into view
+- Imported entries have to be dated between 1900 and 2100, like the ones you type. A date far in the future could make Reports very slow
+
 ## 0.7.0 (2026-12-29)
 
 - **Forgot your password?** You can now reset it with a link sent to your email

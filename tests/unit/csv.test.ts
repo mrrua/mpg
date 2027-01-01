@@ -107,3 +107,9 @@ test("recognizes the app's own export", () => {
     cost: "Total cost (USD)", fullTank: "Full tank", missedPrevious: "Missed fill-up", vendor: "Vendor", notes: "Notes",
   } });
 });
+
+test("a date too far out to be real is a problem row", () => {
+  const row = (date: string) => parseRow({ date, category: "Insurance", cost: "5" }, { ...o, dateFormat: "ymd" }, cats);
+  for (const d of ["9999-12-31", "2100-01-02", "1899-12-31", "0100-01-01"]) expect(row(d)).toEqual({ ok: false, error: "The date should be between 1900 and 2100" });
+  for (const d of ["1900-01-01", "2100-01-01"]) expect(row(d).ok).toBe(true);
+});

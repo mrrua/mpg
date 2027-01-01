@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { addDays, type MetricEvent } from "@/lib/metrics";
-import { nextPage } from "@/lib/next-page";
 import { notesFor } from "@/lib/notes";
 import { fuelFrom, keepBasis, yearlyDistance, yearsAhead } from "@/lib/replace";
 import { DEFAULT_PREFS, efficiencyValue, toMetres, toMilli, toMillilitres } from "@/lib/units";
@@ -73,10 +72,4 @@ test("keep or replace", () => {
   expect(fuelFrom(30, DEFAULT_PREFS)).toBeCloseTo(keepBasis(c.metric, all).use!, 4);
   for (const p of [DEFAULT_PREFS, { ...DEFAULT_PREFS, distanceUnit: "km", volumeUnit: "l" } as const]) expect(efficiencyValue(1, fuelFrom(7.4, p), p)).toBeCloseTo(7.4, 5);
   expect(yearsAhead({ worthNow: 100, worthLater: 40, use: 0.1, other: 5 }, 2, 50, 3)).toEqual({ value: 60, fuel: 30, other: 15, total: 105 });
-});
-
-test("only invites are followed after logging in", () => {
-  const ok = `/invite/${"a".repeat(32)}`;
-  expect(nextPage(ok)).toBe(ok);
-  for (const bad of ["https://evil.example", "//evil.example", "/garage", `${ok}/../../x`, `/invite/${"a".repeat(32)}?x=//evil`, undefined, [ok]]) expect(nextPage(bad)).toBeUndefined();
 });

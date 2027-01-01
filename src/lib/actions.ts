@@ -4,7 +4,7 @@ import { z } from "zod";
 import { mustHaveVehicle, UserError } from "./access";
 import { requireUser } from "./auth";
 import { duplicateKey, FIELDS, parseRow, type ParsedRow } from "./csv";
-import { parseEntry } from "./entry";
+import { parseEntry, plausibleDate } from "./entry";
 import { BODIES, PAINTS } from "./looks";
 import { addDays, odometerConflict, readings } from "./metrics";
 import * as store from "./store";
@@ -32,7 +32,7 @@ const optional = (max: number) =>
 const date = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.")
-  .refine((s) => s >= "1900-01-01" && s <= "2100-01-01" && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Enter a real date.");
+  .refine((s) => plausibleDate(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Enter a real date.");
 const number = (label: string, comma: "thousands" | "decimal") =>
   z.string().max(30).transform((s, ctx) => {
     const n = parseEntry(s, comma);

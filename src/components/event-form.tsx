@@ -8,7 +8,7 @@ import type { OpenTank } from "@/lib/metrics";
 import { distanceWord, efficiencyLabel, efficiencyValue, fromMetres, formatUnitPrice, toMetres, toMilli, toMillilitres, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
-import { Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
+import { Answer, Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
 
 type Fuel = "volume" | "price" | "total";
 type Props = {
@@ -139,7 +139,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
       </div>
 
       {isFuel && !eventId && (
-        <aside className="inked glass-dark mt-4 rounded-[20px] p-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:p-7" aria-live="polite">
+        <aside className="inked glass-dark mt-4 rounded-[20px] p-5 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:p-7" aria-live="polite">
           <h2>This tank</h2>
           {live ? (
             <dl className="mt-4 flex flex-wrap items-end gap-x-7 gap-y-4 lg:block lg:space-y-6">
@@ -166,7 +166,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
         </div>
       </div>
 
-      <div className="mt-4 space-y-4">
+      <Answer to={problem}>
       {problem?.warning
         ? (
           <div className="note-warn space-y-3" role="alert">
@@ -175,10 +175,11 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
           </div>
         )
         : <ErrorNote>{problem?.error}</ErrorNote>}
-      <div className="glass save-bar">
+      </Answer>
+      {/* Directly in the form: it can only stay in view as far as its parent reaches. */}
+      <div className="glass save-bar mt-4">
         <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>
         <Link className="btn min-h-14" href={back}>Cancel</Link>
-      </div>
       </div>
     </form>
   );

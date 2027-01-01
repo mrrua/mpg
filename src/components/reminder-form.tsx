@@ -7,7 +7,7 @@ import { lastMatch } from "@/lib/reminders";
 import { formatDate, formatDistance, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
-import { ErrorNote, Field, Submit, useSave } from "./ui";
+import { Answer, ErrorNote, Field, Submit, useSave } from "./ui";
 
 const IDEAS = ["Oil change", "Tire rotation", "Brake check", "Inspection", "Registration", "Insurance"];
 
@@ -72,12 +72,10 @@ export function ReminderForm({ vehicleId, reminderId, initial, entries, prefs }:
         </fieldset>
         <p className="border-t border-line pt-4 text-muted">It starts over when you log an entry with {v.name.trim() ? <strong className="break-words text-ink">{v.name.trim()}</strong> : "this name"} in the description.</p>
       </div>
-      <div className="mt-4 space-y-4">
-        <ErrorNote>{problem?.error}</ErrorNote>
-        <div className="glass save-bar">
-          <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{reminderId ? "Save changes" : "Add reminder"}</Submit>
-          <Link className="btn min-h-14" href={back}>Cancel</Link>
-        </div>
+      <Answer to={problem}><ErrorNote>{problem?.error}</ErrorNote></Answer>
+      <div className="glass save-bar mt-4">
+        <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{reminderId ? "Save changes" : "Add reminder"}</Submit>
+        <Link className="btn min-h-14" href={back}>Cancel</Link>
       </div>
     </form>
   );

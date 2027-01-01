@@ -15,6 +15,8 @@ async function mailLink(to: string, subject: RegExp): Promise<string> {
 
 async function fillUp(page: Page, date: string, odometer: string, amount: string, price: string, tank?: string) {
   await page.getByRole("link", { name: "Add fill-up" }).click();
+  // On a phone it's there from the start, without scrolling.
+  if (page.viewportSize()!.width < 640) await expect(page.getByRole("button", { name: "Save fill-up" })).toBeInViewport({ ratio: 1 });
   await page.getByLabel("Date").fill(date);
   await page.getByLabel("Odometer").fill(odometer);
   await page.getByLabel("Amount").fill(amount);
@@ -93,6 +95,7 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await expect(page.getByLabel("Price/gal")).toHaveValue("3.000");
     await page.getByRole("button", { name: "Save fill-up" }).click();
     await expect(page.getByText(/doesn’t fit with 51,000 mi/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "It’s right, save it" })).toBeInViewport({ ratio: 1 });
     await page.getByRole("link", { name: "Cancel" }).click();
   });
 
@@ -328,6 +331,16 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await page.getByLabel("Password").fill(second);
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page.getByRole("heading", { name: "Garage" })).toBeVisible();
+  });
+
+  await test.step("logging in again leads back to the page that was asked for", async () => {
+    await page.context().clearCookies();
+    await page.goto("/reports?range=12m");
+    await expect(page).toHaveURL(/login\?next=/);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(second);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/reports\?range=12m$/);
   });
 
   await test.step("no sideways scrolling", async () => {

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
@@ -32,6 +32,13 @@ export function Check({ label, ...props }: InputProps & { label: string }) {
 
 export function ErrorNote({ children }: { children?: React.ReactNode }) {
   return <div role="alert">{children && <p className="note-error">{children}</p>}</div>;
+}
+
+/** Holds a form's error. The save button stays on screen on a phone, so its answer has to be brought there too. */
+export function Answer({ to, children }: { to: unknown; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (to) box.current?.scrollIntoView({ block: "nearest" }); }, [to]);
+  return <div ref={box} className="mt-4 scroll-mb-32">{children}</div>;
 }
 
 /** Runs a server action. What was typed stays put when it fails, so it can be sent again. */

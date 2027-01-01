@@ -1,4 +1,5 @@
 /** All calculations, as pure functions over stored units (metres, millilitres, money thousandths). */
+import { plausibleDate } from "./entry";
 
 export type MetricItem = { categoryId: string; cost: number; credit: boolean };
 export type MetricEvent = {
@@ -136,9 +137,9 @@ const monthEnd = (month: string) => {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 };
 
-/** Every month touched by the data inside the range, with no gaps. */
+/** Every month touched by the data inside the range, with no gaps. Dates too far out to be real are left out, so the list stays short. */
 export function monthsIn(vs: MetricVehicle[], range: Range): string[] {
-  const dates = vs.flatMap((v) => [v.startDate, ...v.events.map((e) => e.date)]).filter((d) => inRange(d, range));
+  const dates = vs.flatMap((v) => [v.startDate, ...v.events.map((e) => e.date)]).filter((d) => plausibleDate(d) && inRange(d, range));
   if (!dates.length) return [];
   dates.sort();
   const out: string[] = [];

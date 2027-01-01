@@ -1,3 +1,4 @@
+import { plausibleDate } from "./entry";
 import { toMetres, toMilli, toMillilitres, volumeShort, type DistanceUnit, type VolumeUnit } from "./units";
 
 /** The import's layout. Column order doesn't matter, headings do. The export uses the same ones. */
@@ -171,6 +172,7 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
   if (!raw.date?.trim()) return fail("No date");
   const date = parseDate(raw.date, o.dateFormat);
   if (!date) return fail(`Can’t read the date “${raw.date.trim().slice(0, 30)}”`);
+  if (!plausibleDate(date)) return fail("The date should be between 1900 and 2100");
 
   const n = (k: FieldKey) => parseNumber(raw[k], o.decimal);
   const [odometer, volume, cost] = [n("odometer"), n("volume"), n("cost")];
