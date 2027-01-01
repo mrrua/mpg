@@ -48,9 +48,9 @@ npm run typecheck
 | `BREVO_API_KEY` | A Brevo API key for sending email. An SMTP key won’t work here. |
 | `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | The sender. The address, or its domain, has to be verified in Brevo. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Another mail server, instead of Brevo. Port 465 uses TLS from the start; others upgrade to it. |
-| `TRUSTED_PROXIES` | Only if a CDN such as Cloudflare is in front. See `.env.example`. |
+| `TRUSTED_PROXIES` | Not needed on Caravela. For other hosts, see `.env.example`. |
 
-Login limits depend on `TRUSTED_PROXIES` being right. Behind a CDN without it, visitors share one limit and can hold each other up. Wrong passwords are also counted for each account, whatever address they come from.
+Login limits are kept for each visitor's address, which is saved with each login. On Caravela, mpg gets the address from Cloudflare by itself. If the log says it `could not determine a client IP`, visitors are sharing one limit and can hold each other up. Wrong passwords are also counted for each account, whatever address they come from.
 
 Until email is set up, new accounts skip email confirmation and forgotten passwords can’t be reset. Once it is, confirmation is required, including for accounts made before then, so do it before inviting people. The log says at each start whether Brevo accepted the key.
 

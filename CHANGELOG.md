@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.8.2 (2027-01-01)
+
+- Login limits are now kept for each visitor's internet address. Everyone used to share one, so someone else's attempts could briefly stop you from logging in
+- To do that, each new login is saved with the address it came from. Deleting your account deletes it too
+
 ## 0.8.1 (2027-01-01)
 
 - Groundwork for fairer login limits. mpg now notes in its log which kinds of visitor address the host passes on, but never the addresses themselves. Nothing changes in how you use it

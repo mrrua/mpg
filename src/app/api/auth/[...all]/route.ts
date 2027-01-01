@@ -1,8 +1,5 @@
 import { toNextJsHandler } from "better-auth/next-js";
-import { noteAddresses } from "@/lib/address-check";
 import { auth } from "@/lib/auth";
+import { withVisitorAddress } from "@/lib/visitor-address";
 
-export const { GET, POST } = toNextJsHandler((request: Request) => {
-  noteAddresses(request.headers);
-  return auth.handler(request);
-});
+export const { GET, POST } = toNextJsHandler((request: Request) => auth.handler(withVisitorAddress(request)));
