@@ -1,5 +1,6 @@
 // Production start: check settings, bring the database up to date, then serve.
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { daily } from "./backup.mjs";
@@ -15,11 +16,12 @@ if (missing.length) {
 console.log(`Database ready: ${runMigrations()}`);
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const child = spawn(
-  process.execPath,
-  [path.join(root, "node_modules/next/dist/bin/next"), "start", "-H", "0.0.0.0", "-p", process.env.PORT || "3000"],
-  { cwd: root, stdio: "inherit", env: { ...process.env, NODE_ENV: "production" } },
-);
+const port = process.env.PORT || "3000";
+// The Docker image has Next.js's small server. Anywhere else this is the project folder after `npm run build`.
+const small = path.join(root, "server.js");
+const server = fs.existsSync(small) ? [small] : [path.join(root, "node_modules/next/dist/bin/next"), "start", "-H", "0.0.0.0", "-p", port];
+// Docker sets HOSTNAME to the container's id, and the small server would listen only there.
+const child = spawn(process.execPath, server, { cwd: root, stdio: "inherit", env: { ...process.env, NODE_ENV: "production", HOSTNAME: "0.0.0.0", PORT: port } });
 // Alongside the server, so a slow answer never holds up the start.
 checkMail().then((line) => console.log(line));
 // In this process, so a copy never holds up the server.

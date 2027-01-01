@@ -2,6 +2,10 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.8.3 (2027-01-01)
+
+- The installed app takes up far less space on the server, so updates are less likely to run out of room. Nothing changes in how you use it
+
 ## 0.8.2 (2027-01-01)
 
 - Login limits are now kept for each visitor's internet address. Everyone used to share one, so someone else's attempts could briefly stop you from logging in
