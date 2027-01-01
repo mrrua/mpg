@@ -2,6 +2,17 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.8.0 (2027-01-01)
+
+- **Undo:** deleted entries, imports and vehicles can be brought back for 30 days. Tap **Undo** right after deleting, or open **Recently deleted** in Settings. Only a car's owner can bring the car back
+- **Suggestions:** your usual stations are one tap away on a fill-up, and shops and descriptions you've used before are offered as you type. The last price paid is shown too
+- Switching to another car or type of entry keeps what you typed
+- Leaving a form with something typed in it asks first, including with the back button
+- mpg asks before saving a date that hasn't happened yet, fuel economy or a fuel price that looks wrong, or a big jump in the odometer. If it's right, one more tap saves it
+- One wrong odometer reading no longer throws off the rest. It's left out, and the car's page shows which one to fix. If you have a reading like that, some of your numbers will change
+- On a shared car, an entry shows who logged it and who changed it last
+- Deleting your account still deletes everything you own at once, including what's in Recently deleted
+
 ## 0.7.2 (2027-01-01)
 
 - Your account is better protected against someone guessing its password. After ten wrong passwords in a row, each further try has to wait, up to 15 minutes

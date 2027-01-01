@@ -5,10 +5,12 @@ import { EventForm } from "@/components/event-form";
 import { FormHead } from "@/components/form-head";
 import { SERVICE_CATEGORIES } from "@/lib/csv";
 import { formCategories, formUnits } from "@/lib/event-form-props";
+import { fuelPrice } from "@/lib/entry-check";
 import { openTank, readings } from "@/lib/metrics";
 import { lastMatch, mentions } from "@/lib/reminders";
 import { vehiclePage } from "@/lib/pages";
 import { garageFor, getCategories } from "@/lib/store";
+import { suggest } from "@/lib/suggest";
 import { formatDistance } from "@/lib/units";
 
 const TITLES = { fuel: "Add fill-up", service: "Add service", expense: "Add other cost" };
@@ -30,17 +32,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const type = asked === "fuel" || asked === "service" || asked === "expense" ? asked : !usual ? "fuel" : SERVICE_CATEGORIES.has(usual) ? "service" : "expense";
   const categories = formCategories(all, type);
   const category = categories.find((c) => c.id === usual) ?? categories[0];
+  const { lastPrice, ...names } = suggest(v.events, garage.filter((g) => g.id !== v.id).flatMap((g) => g.events), type);
   const keep = due ? `&reminder=${due.id}` : "";
   return (
     <>
       <FormHead v={vehicle} title={TITLES[type]} />
       {cars.length > 1 && <CarSwitch cars={cars.map(({ id, name, body, paint }) => ({ id, name, body, paint }))} current={v.id} type={type} />}
-      <nav aria-label="Entry type" className="segment glass mt-3 lg:max-w-[calc(60%-0.5rem)]">
+      <nav data-keep aria-label="Entry type" className="segment glass mt-3 lg:max-w-[calc(60%-0.5rem)]">
         {TYPES.map(([t, label]) => <Link key={t} href={`/vehicles/${v.id}/events/new?type=${t}${keep}`} replace aria-current={t === type ? "true" : undefined}>{label}</Link>)}
       </nav>
       <EventForm
         key={`${v.id}-${type}`} vehicleId={v.id} eventId={null} units={formUnits(prefs)} categories={categories}
         lastOdometer={formatDistance(readings(v.metric).at(-1)!.odometer, prefs)} tank={openTank(v.metric)} prefs={prefs}
+        suggestions={{ ...names, lastPrice: lastPrice === null ? null : fuelPrice(lastPrice, prefs) }}
         initial={{
           type, date: "", odometer: "", vendor: "", notes: "", volume: "", fullTank: true, missedPrevious: false,
           items: [{ categoryId: type === "fuel" ? "fuel" : category.id, description: type === "fuel" ? "" : (due?.name ?? ""), cost: "" }],

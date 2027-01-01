@@ -8,22 +8,24 @@ import { Car } from "./car";
 import { BackLink } from "./chrome";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
-import { ErrorNote, Field, Submit, useSave } from "./ui";
+import { useUnsaved } from "./use-unsaved";
+import { Field, Problem, Submit, useSave } from "./ui";
 
 export function VehicleForm({ id, initial, unit }: { id: string | null; initial: VehicleInput; unit: string }) {
   const [v, setV] = useState(initial);
-  const { pending, problem, save } = useSave();
+  const { pending, problem, save, clear } = useSave();
   const router = useRouter();
+  const { touch, leave } = useUnsaved();
   useToday(!initial.startDate, (d) => setV((o) => (o.startDate ? o : { ...o, startDate: d })));
   const bind = (k: Exclude<keyof VehicleInput, "body" | "paint">) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
+  async function submit(confirmed: boolean) {
+    const r = await save(() => saveVehicle(id, v, confirmed));
+    if (!r) return;
+    announce(id ? "Changes saved" : "Vehicle added");
+    leave(() => router.push(`/vehicles/${r.id}`));
+  }
   return (
-    <form className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-5" onSubmit={async (e) => {
-      e.preventDefault();
-      const r = await save(() => saveVehicle(id, v));
-      if (!r) return;
-      announce(id ? "Changes saved" : "Vehicle added");
-      router.push(`/vehicles/${r.id}`);
-    }}>
+    <form className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-5" onChange={() => { touch(); if (problem?.warning) clear(); }} onSubmit={(e) => { e.preventDefault(); submit(false); }}>
       <div data-paint={v.paint} className="paint-page" aria-hidden />
       <div data-paint={v.paint} className="painted glass-paint sticky top-0 z-10 -mx-4 -mt-5 px-5 pt-3 pb-3 sm:static sm:mx-0 sm:mt-0 sm:px-3 sm:pt-0 lg:sticky lg:top-24">
         <BackLink href={id ? `/vehicles/${id}` : "/garage"}>{id ? initial.name : "Garage"}</BackLink>
@@ -78,7 +80,7 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
           <Field label="License plate" suffix="optional" autoComplete="off" autoCapitalize="characters" {...bind("plate")} />
         </section>
 
-        <ErrorNote>{problem?.error}</ErrorNote>
+        <Problem problem={problem} pending={pending} onConfirm={() => submit(true)} />
         <div className="glass save-bar">
           <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy={id ? "Saving" : "Adding"}>{id ? "Save vehicle" : "Add vehicle"}</Submit>
           <Link className="btn min-h-14" href={id ? `/vehicles/${id}` : "/garage"}>Cancel</Link>

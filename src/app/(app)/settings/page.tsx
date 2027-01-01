@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DeleteAccountForm, LogoutButton, PasswordForm } from "@/components/auth-forms";
 import { Categories, PrefsForm } from "@/components/settings-forms";
 import { Version } from "@/components/version";
 import { requireUser } from "@/lib/auth";
-import { getCategories, getPrefs } from "@/lib/store";
+import { getCategories, getPrefs, KEPT_DAYS } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -29,6 +30,11 @@ export default async function Settings() {
             <p className="break-words">Logged in as {user.email}</p>
             <LogoutButton />
             <DeleteAccountForm />
+          </section>
+          <section className={PANEL}>
+            <h2>Recently deleted</h2>
+            <p className="mt-1 mb-4 text-muted">Entries, imports and vehicles can be brought back for {KEPT_DAYS} days.</p>
+            <Link className="btn" href="/deleted">See what’s there</Link>
           </section>
           <section className={PANEL}><h2 className="mb-4">Password</h2><PasswordForm /></section>
         </div>

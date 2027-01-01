@@ -7,6 +7,7 @@ import { lastMatch } from "@/lib/reminders";
 import { formatDate, formatDistance, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
+import { useUnsaved } from "./use-unsaved";
 import { Answer, ErrorNote, Field, Submit, useSave } from "./ui";
 
 const IDEAS = ["Oil change", "Tire rotation", "Brake check", "Inspection", "Registration", "Insurance"];
@@ -19,6 +20,7 @@ export function ReminderForm({ vehicleId, reminderId, initial, entries, prefs }:
   const [v, setV] = useState(initial);
   const { pending, problem, save } = useSave();
   const router = useRouter();
+  const { touch, leave } = useUnsaved();
   const back = `/vehicles/${vehicleId}`;
   useToday(!initial.date, (d) => setV((o) => (o.date ? o : { ...o, date: d })));
   const text = (k: "name" | "everyDistance" | "everyMonths" | "date" | "odometer") => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
@@ -26,19 +28,19 @@ export function ReminderForm({ vehicleId, reminderId, initial, entries, prefs }:
   const found = match && !v.own;
 
   return (
-    <form className="mt-4 lg:max-w-3xl" onSubmit={async (e) => {
+    <form className="mt-4 lg:max-w-3xl" onChange={touch} onSubmit={async (e) => {
       e.preventDefault();
       const { name, everyDistance, everyMonths, date, odometer } = v;
       if (!(await save(() => saveReminder(vehicleId, reminderId, { name, everyDistance, everyMonths, last: found ? null : { date, odometer } })))) return;
       announce(reminderId ? "Changes saved" : "Reminder added");
-      router.push(back);
+      leave(() => router.push(back));
     }}>
       <div className="panel space-y-6 p-5 sm:p-7">
         <div>
           <Field label="What’s it for?" required maxLength={60} autoComplete="off" {...text("name")} />
           {!reminderId && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {IDEAS.map((name) => <button key={name} type="button" className="btn min-h-11 px-3.5 text-sm" aria-pressed={v.name === name} onClick={() => setV({ ...v, name })}>{name}</button>)}
+              {IDEAS.map((name) => <button key={name} type="button" className="btn min-h-11 px-3.5 text-sm" aria-pressed={v.name === name} onClick={() => { touch(); setV({ ...v, name }); }}>{name}</button>)}
             </div>
           )}
         </div>

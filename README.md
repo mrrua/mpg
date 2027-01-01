@@ -11,6 +11,7 @@ Track fill-ups, service and other car costs, and see what each mile costs. Works
 - **Keep or replace:** the years ahead with this car against one you're considering
 - **Sale report:** a car's service history on one page, to print or save as a PDF
 - **Reports:** cost per mile, fuel economy and spending, filtered by date, vehicle and cost category
+- **Recently deleted:** entries, imports and vehicles can be brought back for 30 days
 - **CSV:** import in the layout of a downloadable example file, with a preview and undo; export whatever the filters show
 - **Units:** miles or kilometers, US gallons, UK gallons or liters, and a choice of currency
 
@@ -53,7 +54,18 @@ Login limits depend on `TRUSTED_PROXIES` being right. Behind a CDN without it, v
 
 Until email is set up, new accounts skip email confirmation and forgotten passwords can’t be reset. Once it is, confirmation is required, including for accounts made before then, so do it before inviting people. The log says at each start whether Brevo accepted the key.
 
-Everything that matters is in `/app/data/mpg.db`, which Caravela keeps across deploys and includes in its nightly backups.
+Everything is in `/app/data`, which Caravela keeps across deploys and includes in its nightly backups. Recent changes can sit in `mpg.db-wal` for a while, so `mpg.db` copied by itself from a running app may miss them.
+
+### Backups
+
+The app writes complete copies to `/app/data/backups` while it runs:
+
+- `daily-….db`, once a day, for the last 7 days
+- `before-….db`, just before an update changes the tables. The last 3, for up to 30 days
+
+They're on the same server, so keep a copy somewhere else too. They hold everyone's data, including accounts deleted since.
+
+To go back to one: stop the app, delete `mpg.db`, `mpg.db-wal` and `mpg.db-shm` from `/app/data`, copy the backup there as `mpg.db`, and start the app. To go back to an earlier version of the app as well, use the `before-` copy made when you updated from it.
 
 ## How the numbers work
 
@@ -69,4 +81,6 @@ Everything that matters is in `/app/data/mpg.db`, which Caravela keeps across de
 | `src/lib/access.ts` | Who can see which vehicle. Sharing would be added here |
 | `src/lib/store.ts`, `src/lib/actions.ts` | Reading and changing data |
 | `src/lib/csv.ts` | Reading spreadsheet rows |
+| `src/lib/entry-check.ts` | What's questioned before an entry is saved |
+| `scripts/backup.mjs` | Daily copies, and removing what was deleted over 30 days ago |
 | `src/db/schema.ts` | Tables. After a change, run `npm run db:generate` |

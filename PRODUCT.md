@@ -37,6 +37,8 @@ Known for fast, simple logging: few fields and a quick entry at the pump. On a f
 - Purchase and sale are left out of cost per mile until turned on.
 - Fuel economy needs two full tanks. Too little data is stated as such, never shown as zero.
 - A car has one owner and can be shared by a one-time link that lasts 7 days. Everyone on it can work with entries and reminders; only the owner can edit, archive, delete or share the car.
+- Deleted entries, imports and cars can be brought back for 30 days. Anyone on a car can bring back its entries; only the owner can bring back the car.
+- Entries that look like a slip are questioned once, then saved if the person says they're right. An odometer reading that contradicts the others is left out of the numbers and pointed out.
 - Notes on what changed: fuel economy, cost per mile against the year before, a long gap in fill-ups, the cheapest regular station. Nothing is said without enough history.
 - Keep or replace compares this car with another over the years ahead. Resale values are always typed in, never guessed.
 - A sale report prints a car's service history. Costs and plate are left off unless chosen; notes, fill-ups and other bills never appear.

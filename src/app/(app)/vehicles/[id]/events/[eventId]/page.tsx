@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { EventForm } from "@/components/event-form";
 import { FormHead } from "@/components/form-head";
 import { ConfirmButton } from "@/components/ui";
-import { deleteEvent } from "@/lib/actions";
+import { deleteEvent, restore } from "@/lib/actions";
 import { formCategories, formUnits } from "@/lib/event-form-props";
 import { vehiclePage } from "@/lib/pages";
-import { eventsFor, getCategories } from "@/lib/store";
-import { distanceInput, moneyInput, volumeInput } from "@/lib/units";
+import { eventsFor, garageFor, getCategories, KEPT_DAYS } from "@/lib/store";
+import { suggest } from "@/lib/suggest";
+import { distanceInput, formatDate, moneyInput, volumeInput } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Edit entry" };
 const NAMES = { fuel: "fill-up", service: "service", expense: "cost" };
@@ -19,11 +20,19 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
   // 712 reads as 712.00. A finer amount from an import keeps all its digits.
   const { decimals } = formUnits(prefs);
   const money = (milli: number) => { const full = moneyInput(milli); const short = Number(full).toFixed(decimals); return Number(short) === Number(full) ? short : full; };
+  const garage = garageFor(user.id);
+  const own = garage.find((g) => g.id === vehicle.id)!;
+  const { vendors, descriptions } = suggest(own.events, garage.filter((g) => g !== own).flatMap((g) => g.events), e.type);
+  const who = own.people.length > 1 && [
+    e.by && `Logged by ${e.createdBy === user.id ? "you" : e.by}.`,
+    e.changedBy && `Last changed by ${e.updatedBy === user.id ? "you" : e.changedBy} on ${formatDate(e.updatedAt!.toISOString().slice(0, 10))}.`,
+  ].filter(Boolean).join(" ");
   return (
     <>
       <FormHead v={vehicle} title={`Edit ${NAMES[e.type]}`} />
       <EventForm
         vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id, vehicle.id), e.type)} lastOdometer="" tank={null} prefs={prefs}
+        suggestions={{ vendors, descriptions, chips: [], lastPrice: null }}
         initial={{
           type: e.type, date: e.date, vendor: e.vendor ?? "", notes: e.notes ?? "",
           odometer: e.odometer === null ? "" : distanceInput(e.odometer, prefs.distanceUnit),
@@ -32,8 +41,10 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
           items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: money(i.cost) })),
         }}
       />
-      <div className="panel mt-4 p-5 sm:p-7 lg:max-w-3xl">
-        <ConfirmButton label="Delete entry" confirm="Delete it" question="Delete this entry? This can’t be undone." action={deleteEvent.bind(null, vehicle.id, e.id)} after={`/vehicles/${vehicle.id}`} />
+      <div className="panel mt-4 space-y-4 p-5 sm:p-7 lg:max-w-3xl">
+        {who && <p className="text-muted">{who}</p>}
+        <ConfirmButton label="Delete entry" confirm="Delete it" question={`Delete this entry? You can bring it back for ${KEPT_DAYS} days.`}
+          undo={{ said: "Entry deleted", action: restore.bind(null, "entry", vehicle.id, e.id) }} action={deleteEvent.bind(null, vehicle.id, e.id)} after={`/vehicles/${vehicle.id}`} />
       </div>
     </>
   );

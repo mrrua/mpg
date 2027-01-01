@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  costIn, costPerMetre, distanceIn, fuelSegments, fuelUse, monthsIn, odometerConflict, openTank, readings,
+  costIn, costPerMetre, distanceIn, fuelSegments, fuelUse, monthsIn, oddReadings, odometerConflict, openTank, readings,
   runningCostPerMetre, spendByMonth, type MetricEvent, type MetricVehicle,
 } from "@/lib/metrics";
 
@@ -108,4 +108,21 @@ test("an entry dated thousands of years out doesn't stretch the months", () => {
   const e = (id: string, date: string) => ({ id, date, odometer: null, fuel: null, items: [] });
   const v = { startDate: "2026-01-01", startOdometer: 0, events: [e("a", "2026-03-05"), e("b", "9999-12-31"), e("c", "0100-01-01")] };
   expect(monthsIn([v], { from: null, to: null })).toEqual(["2026-01", "2026-02", "2026-03"]);
+});
+
+test("one reading typed too high costs its own tanks and nothing else", () => {
+  const km = (id: string, date: string, odometer: number) => ({ id, date, odometer: odometer * 1000, fuel: { volume: 40_000, fullTank: true, missedPrevious: false }, items: [] });
+  const fills = [km("a", "2026-01-05", 10_500), km("b", "2026-01-10", 110_000), km("c", "2026-01-15", 11_500), km("d", "2026-01-20", 12_000)];
+  const v = { startDate: "2026-01-01", startOdometer: 10_000_000, events: fills };
+  expect(distanceIn(v, { from: null, to: null })).toBe(2_000_000);
+  expect(fuelSegments(v).map((s) => [s.eventId, s.distance])).toEqual([["d", 500_000]]);
+  expect(oddReadings(v)).toEqual([{ id: "b", date: "2026-01-10", odometer: 110_000_000, near: { date: "2026-01-15", odometer: 11_500_000 } }]);
+  expect(openTank({ ...v, events: fills.slice(0, 3) })?.odometer).toBe(11_500_000);
+});
+
+test("a starting odometer above everything logged is the one left out", () => {
+  const e = (id: string, date: string, odometer: number) => ({ id, date, odometer, fuel: null, items: [] });
+  const v = { startDate: "2026-01-01", startOdometer: 90_000, events: [e("a", "2026-01-05", 10_000), e("b", "2026-01-10", 11_000)] };
+  expect(distanceIn(v, { from: null, to: null })).toBe(1000);
+  expect(oddReadings(v).map((o) => o.id)).toEqual(["start"]);
 });

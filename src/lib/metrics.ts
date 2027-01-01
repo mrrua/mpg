@@ -23,15 +23,54 @@ export const addDays = (iso: string, n: number) =>
 
 const inRange = (date: string, r: Range) => (!r.from || date >= r.from) && (!r.to || date <= r.to);
 
-/** Odometer readings in order. A reading below an earlier one can't be right, so it is left out. */
-export function readings(v: MetricVehicle): Reading[] {
-  const all = [
-    { date: v.startDate, odometer: v.startOdometer },
-    ...v.events.flatMap((e) => (e.odometer === null ? [] : [{ date: e.date, odometer: e.odometer }])),
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
-  const out: Reading[] = [];
-  for (const r of all) if (!out.length || r.odometer >= out[out.length - 1].odometer) out.push(r);
+export type Point = Reading & { id: string; mine: boolean };
+
+/** The most readings that agree with each other. One typo gets the blame, not everything logged after it. */
+export function agreeing(points: Point[]): Set<Point> {
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
+  const values = [...new Set(sorted.map((p) => p.odometer))].sort((a, b) => a - b);
+  const rank = new Map(values.map((v, i) => [v, i + 1]));
+  type Chain = { score: number; point: Point; prev: Chain | null };
+  // Best chain ending at or below each odometer rank (a Fenwick tree), so thousands of rows stay quick.
+  const tree: (Chain | null)[] = Array(values.length + 1).fill(null);
+  let best: Chain | null = null;
+  for (const point of sorted) {
+    const at = rank.get(point.odometer)!;
+    let prev: Chain | null = null;
+    for (let i = at; i > 0; i -= i & -i) if (tree[i] && tree[i]!.score > (prev?.score ?? 0)) prev = tree[i];
+    // On a tie, what's already logged is believed over the file.
+    const chain: Chain = { score: (prev?.score ?? 0) + (point.mine ? 1.000001 : 1), point, prev };
+    for (let i = at; i <= values.length; i += i & -i) if (!tree[i] || tree[i]!.score < chain.score) tree[i] = chain;
+    // Between two that can't both be right, the lower is likelier: an extra digit adds far more than a day's driving.
+    if (!best || chain.score > best.score || (prev && chain.score === best.score && point.odometer < best.point.odometer)) best = chain;
+  }
+  const out = new Set<Point>();
+  for (let c = best; c; c = c.prev) out.add(c.point);
   return out;
+}
+
+/** A reading that can't be right, with one it contradicts. Its id is “start” for the car's starting odometer. */
+export type OddReading = Reading & { id: string; near: Reading };
+
+/** Sorts the readings into the ones that agree, in order, and the ones that don't. */
+function sortReadings(v: MetricVehicle): { good: Reading[]; odd: Point[] } {
+  const points: Point[] = [
+    { id: "start", date: v.startDate, odometer: v.startOdometer, mine: true },
+    ...v.events.flatMap((e) => (e.odometer === null ? [] : [{ id: e.id, date: e.date, odometer: e.odometer, mine: true }])),
+  ];
+  const good = agreeing(points);
+  return { good: [...good].reverse().map(({ date, odometer }) => ({ date, odometer })), odd: points.filter((p) => !good.has(p)) };
+}
+
+/** Odometer readings in order. One that doesn't fit the others can't be right, so it is left out. */
+export const readings = (v: MetricVehicle): Reading[] => sortReadings(v).good;
+
+export function oddReadings(v: MetricVehicle): OddReading[] {
+  const { good, odd } = sortReadings(v);
+  return odd.flatMap(({ id, date, odometer }) => {
+    const near = odometerConflict(good, date, odometer);
+    return near ? [{ id, date, odometer, near }] : [];
+  });
 }
 
 /** Odometer at the start of a day, estimated between the readings on either side. */
@@ -68,16 +107,18 @@ export function costPerMetre(v: MetricVehicle, range: Range, included: CategoryF
   return distance > 0 ? costIn(v, range, included) / distance : null;
 }
 
-/** Fuel use from one full tank to the next. Partial fills add up; a missed fill-up restarts the count. */
+/** Fuel use from one full tank to the next. Partial fills add up; a missed fill-up restarts the count, and so does a reading that doesn't fit. */
 export function fuelSegments(v: MetricVehicle): FuelSegment[] {
   const fills = v.events
     .filter((e) => e.fuel && e.odometer !== null)
     .sort((a, b) => a.date.localeCompare(b.date) || a.odometer! - b.odometer!);
+  const odd = new Set(sortReadings(v).odd.map((p) => p.id));
   const out: FuelSegment[] = [];
   let anchor: number | null = null;
   let volume = 0;
   for (const e of fills) {
     const fuel = e.fuel!;
+    if (odd.has(e.id)) { anchor = null; continue; }
     if (fuel.missedPrevious) anchor = null;
     volume += fuel.volume;
     if (!fuel.fullTank) continue;
@@ -97,8 +138,10 @@ export function openTank(v: MetricVehicle): OpenTank | null {
   const fills = v.events
     .filter((e) => e.fuel && e.odometer !== null)
     .sort((a, b) => a.date.localeCompare(b.date) || a.odometer! - b.odometer!);
+  const odd = new Set(sortReadings(v).odd.map((p) => p.id));
   let open: OpenTank | null = null;
   for (const e of fills) {
+    if (odd.has(e.id)) { open = null; continue; }
     if (e.fuel!.missedPrevious) open = null;
     if (e.fuel!.fullTank) open = { date: e.date, odometer: e.odometer!, volume: 0, cost: 0 };
     else if (open) {

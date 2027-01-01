@@ -11,13 +11,13 @@ import { NoteList } from "@/components/note-list";
 import { ReminderList } from "@/components/reminder-list";
 import { breakdown } from "@/lib/breakdown";
 import { chartSlots } from "@/lib/looks";
-import { monthOf } from "@/lib/metrics";
+import { monthOf, oddReadings } from "@/lib/metrics";
 import { notesFor } from "@/lib/notes";
 import { vehiclePage } from "@/lib/pages";
 import { reminderStates } from "@/lib/reminders";
-import { defaultFilter, garageFor, getCategories, type EventRecord } from "@/lib/store";
+import { defaultFilter, deletedFor, garageFor, getCategories, type EventRecord } from "@/lib/store";
 import { summarize } from "@/lib/summary";
-import { distanceWord, efficiencyLabel, efficiencyValue, formatDistance, formatEfficiency, formatMoney, formatMonth, formatVolume } from "@/lib/units";
+import { distanceWord, efficiencyLabel, efficiencyValue, formatDate, formatDistance, formatEfficiency, formatMoney, formatMonth, formatVolume } from "@/lib/units";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ all?: string }> };
 const PAGE = 40;
@@ -44,6 +44,9 @@ export default async function VehiclePage({ params, searchParams }: Props) {
 
   const today = new Date().toISOString().slice(0, 10);
   const due = reminderStates(v, today);
+
+  const odd = oddReadings(v.metric);
+  const deleted = deletedFor(user.id).some((d) => d.vehicleId === v.id);
 
   const others = v.people.filter((o) => o.id !== user.id);
   const notes = v.archived ? [] : notesFor(v, filter, categories, prefs, today);
@@ -83,6 +86,20 @@ export default async function VehiclePage({ params, searchParams }: Props) {
         <Link className="btn px-2 whitespace-nowrap sm:px-5" href={`${base}/events/new?type=service`}><Icon name="service" />Add service<LinkHint /></Link>
         <Link className="btn px-2 whitespace-nowrap sm:px-5" href={`${base}/events/new?type=expense`}><Icon name="expense" />Add other cost<LinkHint /></Link>
       </div>
+
+      {odd.length > 0 && (
+        <section className="note-warn mt-4 space-y-2 sm:mt-5" aria-label="Odometer readings to check">
+          <p><strong>{odd.length === 1 ? "An odometer reading doesn’t" : `${odd.length} odometer readings don’t`} fit the others.</strong> {odd.length === 1 ? "It’s" : "They’re"} left out of the numbers until corrected:</p>
+          <ul className="list-disc space-y-3 pl-5">
+            {odd.slice(0, 5).map((o) => {
+              const text = `${o.id === "start" ? "Starting odometer, " : ""}${formatDistance(o.odometer, prefs)} on ${formatDate(o.date)}`;
+              const href = o.id !== "start" ? `${base}/events/${o.id}` : v.role === "owner" ? `${base}/edit` : null;
+              return <li key={o.id}>{href ? <Link className="link" href={href}>{text}</Link> : text}, against {formatDistance(o.near.odometer, prefs)} on {formatDate(o.near.date)}</li>;
+            })}
+            {odd.length > 5 && <li>and {odd.length - 5} more</li>}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-start">
         <div className="space-y-4 sm:space-y-5 lg:order-2">
@@ -145,6 +162,7 @@ export default async function VehiclePage({ params, searchParams }: Props) {
             </div>
           ))}
           {shown.length < v.events.length && <Link className="btn mt-5 w-full" href={`${base}?all=1`} scroll={false}>Show all {v.events.length} entries</Link>}
+          {deleted && <p className="mt-5 border-t border-line pt-4"><Link className="link link-tap" href="/deleted">Recently deleted</Link></p>}
         </section>
       </div>
     </>

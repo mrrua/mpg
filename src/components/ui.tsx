@@ -2,15 +2,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
+import { announce } from "./saved-note";
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
-export function Field({ label, hint, suffix, ...props }: InputProps & { label: string; hint?: string; suffix?: string }) {
+/** `options` are offered while typing, but anything can be entered. */
+export function Field({ label, hint, suffix, options, ...props }: InputProps & { label: string; hint?: string; suffix?: string; options?: string[] }) {
   const id = useId();
   return (
     <div>
       <label className="label" htmlFor={id}>{label}{suffix && <span className="font-normal text-muted"> ({suffix})</span>}</label>
-      <input id={id} className="input" aria-describedby={hint ? `${id}-hint` : undefined} {...props} />
+      <input id={id} className="input" aria-describedby={hint ? `${id}-hint` : undefined} {...(options?.length ? { list: `${id}-options`, autoComplete: "off" } : {})} {...props} />
+      {!!options?.length && <datalist id={`${id}-options`}>{options.map((o) => <option key={o} value={o} />)}</datalist>}
       {hint && <p id={`${id}-hint`} className="mt-1 text-sm text-muted">{hint}</p>}
     </div>
   );
@@ -32,6 +35,22 @@ export function Check({ label, ...props }: InputProps & { label: string }) {
 
 export function ErrorNote({ children }: { children?: React.ReactNode }) {
   return <div role="alert">{children && <p className="note-error">{children}</p>}</div>;
+}
+
+/** A form's error, or a doubt about it that the person can overrule. */
+export function Problem({ problem, pending, onConfirm }: { problem: { error: string; warning?: boolean } | null; pending: boolean; onConfirm: () => void }) {
+  return (
+    <Answer to={problem}>
+      {problem?.warning
+        ? (
+          <div className="note-warn space-y-3" role="alert">
+            {problem.error.split("\n").map((line) => <p key={line}>{line}</p>)}
+            <button type="button" className="btn" disabled={pending} onClick={onConfirm}>It’s right, save it</button>
+          </div>
+        )
+        : <ErrorNote>{problem?.error}</ErrorNote>}
+    </Answer>
+  );
 }
 
 /** Holds a form's error. The save button stays on screen on a phone, so its answer has to be brought there too. */
@@ -67,9 +86,9 @@ export function Submit({ pending, busy, className = "btn btn-main", disabled, ch
   return <button className={className} disabled={pending || disabled} {...props}>{pending ? `${busy}…` : children}</button>;
 }
 
-/** Asks once more, in place, before doing something that can't be undone. */
-export function ConfirmButton({ label, question, confirm, action, after }: {
-  label: string; question: string; confirm: string; action: () => Promise<Result>; after?: string;
+/** Asks once more, in place, before taking something away. With `undo`, a note afterwards offers to bring it back. */
+export function ConfirmButton({ label, question, confirm, action, after, undo }: {
+  label: string; question: string; confirm: string; action: () => Promise<Result>; after?: string; undo?: { said: string; action: () => Promise<Result> };
 }) {
   const [asking, setAsking] = useState(false);
   const { pending, problem, save } = useSave();
@@ -84,6 +103,7 @@ export function ConfirmButton({ label, question, confirm, action, after }: {
           onClick={async () => {
             if (!(await save(action))) return;
             setAsking(false);
+            if (undo) announce(undo.said, undo.action);
             if (after) router.push(after);
           }}
         >{confirm}</Submit>

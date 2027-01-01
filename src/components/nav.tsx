@@ -7,7 +7,7 @@ import { Icon, type IconName } from "./icons";
 const TABS: { href: string; label: string; also?: string[]; icon: IconName }[] = [
   { href: "/garage", label: "Garage", also: ["/vehicles", "/trip"], icon: "garage" },
   { href: "/reports", label: "Reports", icon: "reports" },
-  { href: "/settings", label: "Settings", icon: "settings" },
+  { href: "/settings", label: "Settings", also: ["/deleted"], icon: "settings" },
 ];
 
 /** A bar across the top on a computer; within reach of a thumb on a phone. Logging is one tap from

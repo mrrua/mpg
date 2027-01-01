@@ -1,39 +1,12 @@
-import { fuelSegments, odometerConflict, type FuelSegment, type MetricEvent, type Reading } from "./metrics";
+import { agreeing, fuelSegments, odometerConflict, type FuelSegment, type MetricEvent, type OddReading, type Point, type Reading } from "./metrics";
 
 export type Entry = Pick<MetricEvent, "id" | "date" | "odometer" | "fuel">;
-/** A reading that can't be right, with one it contradicts. */
-export type OddReading = { id: string; date: string; odometer: number; near: Reading };
 export type ImportCheck = { odd: OddReading[]; gaps: FuelSegment[] };
 
 /** About 150 MPG, in metres per millilitre. Past this, fuel is missing whatever the vehicle. */
 const IMPOSSIBLE = 63.8;
 /** One missing fill-up roughly doubles a tank's MPG. Town and highway driving differ by less than this. */
 const SUSPICIOUS = 1.75;
-
-type Point = Reading & { id: string; mine: boolean };
-
-/** The most readings that agree with each other. One typo gets the blame, not everything logged after it. */
-function agreeing(points: Point[]): Set<Point> {
-  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
-  const values = [...new Set(sorted.map((p) => p.odometer))].sort((a, b) => a - b);
-  const rank = new Map(values.map((v, i) => [v, i + 1]));
-  type Chain = { score: number; point: Point; prev: Chain | null };
-  // Best chain ending at or below each odometer rank (a Fenwick tree), so thousands of rows stay quick.
-  const tree: (Chain | null)[] = Array(values.length + 1).fill(null);
-  let best: Chain | null = null;
-  for (const point of sorted) {
-    const at = rank.get(point.odometer)!;
-    let prev: Chain | null = null;
-    for (let i = at; i > 0; i -= i & -i) if (tree[i] && tree[i]!.score > (prev?.score ?? 0)) prev = tree[i];
-    // On a tie, what's already logged is believed over the file.
-    const chain: Chain = { score: (prev?.score ?? 0) + (point.mine ? 1.000001 : 1), point, prev };
-    for (let i = at; i <= values.length; i += i & -i) if (!tree[i] || tree[i]!.score < chain.score) tree[i] = chain;
-    if (!best || chain.score > best.score) best = chain;
-  }
-  const out = new Set<Point>();
-  for (let c = best; c; c = c.prev) out.add(c.point);
-  return out;
-}
 
 function check(start: Reading, logged: Entry[], rows: Entry[]): ImportCheck {
   const points: Point[] = [

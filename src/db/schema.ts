@@ -92,6 +92,8 @@ export const vehicles = sqliteTable("vehicles", {
   startOdometer: integer("start_odometer").notNull(),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  /** Deleted things can be brought back for 30 days. scripts/backup.mjs removes them after that. */
+  deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
 });
 
 export const vehicleMembers = sqliteTable(
@@ -141,6 +143,8 @@ export const imports = sqliteTable(
     fileName: text("file_name").notNull(),
     rowCount: integer("row_count").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+    deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [index("import_vehicle_idx").on(t.vehicleId)],
 );
@@ -159,6 +163,12 @@ export const events = sqliteTable(
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     importId: text("import_id").references(() => imports.id, { onDelete: "cascade" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    /** Who last changed it, and when. Null until someone does. */
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }),
+    /** The same moment as its import's, when it went with the whole import. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+    deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [index("event_vehicle_date_idx").on(t.vehicleId, t.date), index("event_import_idx").on(t.importId)],
 );

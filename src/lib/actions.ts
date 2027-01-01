@@ -5,12 +5,16 @@ import { mustHaveVehicle, UserError } from "./access";
 import { requireUser } from "./auth";
 import { duplicateKey, FIELDS, parseRow, type ParsedRow } from "./csv";
 import { parseEntry, plausibleDate } from "./entry";
+import { entryWarnings } from "./entry-check";
 import { BODIES, PAINTS } from "./looks";
-import { addDays, odometerConflict, readings } from "./metrics";
+import { addDays, oddReadings } from "./metrics";
 import * as store from "./store";
 import { CURRENCIES, formatDate, formatDistance, toMetres, toMilli, toMillilitres } from "./units";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; warning?: boolean };
+
+/** Something that looks like a slip. The person can say it's right and save it anyway. */
+class Doubt extends Error {}
 
 /** Turns expected problems into messages. Anything else, including redirects, passes through. */
 async function run<T extends object>(work: (userId: string) => T): Promise<Result<T>> {
@@ -20,6 +24,7 @@ async function run<T extends object>(work: (userId: string) => T): Promise<Resul
     revalidatePath("/", "layout");
     return { ok: true, ...out };
   } catch (e) {
+    if (e instanceof Doubt) return { ok: false, error: e.message, warning: true };
     if (e instanceof UserError) return { ok: false, error: e.message };
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0].message };
     throw e;
@@ -58,10 +63,16 @@ const vehicleInput = z.object({
 });
 export type VehicleInput = z.input<typeof vehicleInput>;
 
-export async function saveVehicle(vehicleId: string | null, input: VehicleInput) {
+export async function saveVehicle(vehicleId: string | null, input: VehicleInput, confirmed = false) {
   return run((userId) => {
     const v = vehicleInput.parse(input);
-    const fields = { ...v, startOdometer: toMetres(v.startOdometer, store.getPrefs(userId).distanceUnit) };
+    const prefs = store.getPrefs(userId);
+    const fields = { ...v, startOdometer: toMetres(v.startOdometer, prefs.distanceUnit) };
+    if (vehicleId && !confirmed) {
+      const events = store.eventsFor(userId, id.parse(vehicleId)).map((e) => ({ ...e, items: [] }));
+      const odd = oddReadings({ ...fields, events }).find((o) => o.id === "start");
+      if (odd) throw new Doubt(`The starting odometer doesn’t fit with ${formatDistance(odd.near.odometer, prefs)} on ${formatDate(odd.near.date)}. Check it and its date.`);
+    }
     if (!vehicleId) return { id: store.createVehicle(userId, fields) };
     store.updateVehicle(userId, id.parse(vehicleId), fields);
     return { id: vehicleId };
@@ -118,8 +129,7 @@ const eventInput = z.object({
 export type EventInput = z.input<typeof eventInput>;
 
 export async function saveEvent(vehicleId: string, eventId: string | null, input: EventInput): Promise<Result> {
-  let warning = false;
-  const result = await run((userId) => {
+  return run((userId) => {
     const vehicle = mustHaveVehicle(userId, id.parse(vehicleId));
     const e = eventInput.parse(input);
     const prefs = store.getPrefs(userId);
@@ -131,32 +141,42 @@ export async function saveEvent(vehicleId: string, eventId: string | null, input
     const volume = isFuel ? toMillilitres(number("Fuel amount", "decimal").parse(e.volume), prefs.volumeUnit) : 0;
     if (isFuel && volume <= 0) throw new UserError("Enter the fuel amount.");
 
-    if (odometer !== null && !e.confirmed) {
-      const others = store.eventsFor(userId, vehicleId).filter((o) => o.id !== eventId);
-      const list = readings({
-        startDate: vehicle.startDate, startOdometer: vehicle.startOdometer, events: others.map((o) => ({ ...o, items: [] })),
-      });
-      const clash = odometerConflict(list, e.date, odometer);
-      if (clash) {
-        warning = true;
-        throw new UserError(`This reading doesn’t fit with ${formatDistance(clash.odometer, prefs)} on ${formatDate(clash.date)}. Check the odometer and date.`);
-      }
+    const fuel = isFuel ? { volume, fullTank: e.fullTank, missedPrevious: e.missedPrevious } : null;
+    const lines = isFuel ? e.items.slice(0, 1) : e.items;
+    if (!e.confirmed) {
+      const sum = (list: { cost: number }[]) => list.reduce((n, i) => n + i.cost, 0);
+      const warnings = entryWarnings(
+        { date: vehicle.startDate, odometer: vehicle.startOdometer },
+        store.eventsFor(userId, vehicleId).map((o) => ({ id: o.id, date: o.date, odometer: o.odometer, fuel: o.fuel, cost: sum(o.items) })),
+        { id: eventId ?? "new", date: e.date, odometer, fuel, cost: toMilli(sum(lines)) },
+        new Date().toISOString().slice(0, 10), prefs,
+      );
+      if (warnings.length) throw new Doubt(warnings.join("\n"));
     }
 
     store.saveEvent(userId, vehicleId, eventId, {
       type: e.type, date: e.date, odometer, vendor: e.vendor, notes: e.notes,
-      fuel: isFuel ? { volume, fullTank: e.fullTank, missedPrevious: e.missedPrevious } : null,
-      items: (isFuel ? e.items.slice(0, 1) : e.items).map((i) => ({
+      fuel,
+      items: lines.map((i) => ({
         categoryId: isFuel ? "fuel" : i.categoryId, description: i.description, cost: toMilli(i.cost),
       })),
     });
     return {};
   });
-  return result.ok ? result : { ...result, warning };
 }
 
 export async function deleteEvent(vehicleId: string, eventId: string) {
   return run((userId) => (store.deleteEvent(userId, id.parse(vehicleId), id.parse(eventId)), {}));
+}
+
+/* ---- Recently deleted ---- */
+
+export async function restore(kind: "entry" | "import" | "vehicle", vehicleId: string, itemId: string) {
+  return run((userId) => {
+    const work = { entry: store.restoreEvent, import: store.restoreImport, vehicle: store.restoreVehicle }[z.enum(["entry", "import", "vehicle"]).parse(kind)];
+    work(userId, id.parse(vehicleId), id.parse(itemId));
+    return {};
+  });
 }
 
 /* ---- Reminders ---- */

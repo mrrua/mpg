@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArchiveButton } from "@/components/archive-button";
 import { ConfirmButton } from "@/components/ui";
 import { VehicleForm } from "@/components/vehicle-form";
-import { deleteVehicle } from "@/lib/actions";
+import { deleteVehicle, restore } from "@/lib/actions";
 import { asBody, asPaint } from "@/lib/looks";
 import { vehiclePage } from "@/lib/pages";
 import { distanceInput } from "@/lib/units";
@@ -28,7 +28,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <ArchiveButton id={v.id} archived={v.archived} />
         <ConfirmButton
           label="Delete vehicle" confirm="Delete it all" after="/garage" action={deleteVehicle.bind(null, v.id)}
-          question={`Delete ${v.name} and its whole history, for everyone on it? This can’t be undone.`}
+          question={`Delete ${v.name} and its whole history, for everyone on it? You can bring it back for 30 days.`}
+          undo={{ said: "Vehicle deleted", action: restore.bind(null, "vehicle", v.id, v.id) }}
         />
       </section>
     </>

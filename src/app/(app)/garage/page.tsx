@@ -13,7 +13,7 @@ import { chartSlots } from "@/lib/looks";
 import { costIn } from "@/lib/metrics";
 import { notesFor } from "@/lib/notes";
 import { reminderStates, reminderText } from "@/lib/reminders";
-import { defaultFilter, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
+import { defaultFilter, deletedFor, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
 import { summarize } from "@/lib/summary";
 import { distanceWord, formatDistance, fromMilli } from "@/lib/units";
 
@@ -36,6 +36,7 @@ export default async function Garage() {
         <h1 className="text-4xl sm:text-5xl">Your garage is empty</h1>
         <p className="mt-4 mb-7 max-w-md text-lg">Add a vehicle with its current odometer reading. Then log fill-ups and service to see what each {word} costs.</p>
         <Link className="btn btn-paint text-lg" href="/vehicles/new">Add a vehicle</Link>
+        {deletedFor(user.id).length > 0 && <p className="mt-5"><Link className="link link-tap" href="/deleted">Bring back something you deleted</Link></p>}
       </div>
       <Car body="hatchback" paint="yellow" road className="mx-auto w-full max-w-md pb-6" />
     </section>

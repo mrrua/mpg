@@ -93,6 +93,92 @@ test("an import can be undone without touching other entries", () => {
   expect(store.eventsFor("ann", car)).toHaveLength(1);
 });
 
+describe("bringing things back", () => {
+  const ids = () => store.eventsFor("ann", car).map((e) => e.id).sort();
+  const row = { type: "fuel" as const, date: "2026-02-01", odometer: 1000, volume: 500, fullTank: true, missedPrevious: false, categoryId: "fuel", description: null, cost: 100, vendor: null, notes: null };
+
+  test("a deleted entry is gone everywhere until it's restored, and only people on the car can do that", () => {
+    const before = ids();
+    store.deleteEvent("ann", car, before[0]);
+    expect(ids()).toEqual([]);
+    expect(store.garageFor("ann").find((v) => v.id === car)!.events).toEqual([]);
+    expect(store.eventKeys("ann", car)).toEqual([]);
+    expect(() => store.saveEvent("ann", car, before[0], repair)).toThrow(/already deleted/);
+    expect(store.deletedFor("ann").filter((d) => d.id === before[0])).toMatchObject([{ kind: "entry", by: "ann", items: [{ description: "Belt" }] }]);
+    expect(store.deletedFor("bob").some((d) => d.id === before[0])).toBe(false);
+    expect(() => store.restoreEvent("bob", car, before[0])).toThrow(access.UserError);
+    expect(() => store.restoreEvent("bob", store.garageFor("bob")[0].id, before[0])).toThrow(access.UserError);
+    store.restoreEvent("ann", car, before[0]);
+    expect(ids()).toEqual(before);
+    expect(store.deletedFor("ann").some((d) => d.id === before[0])).toBe(false);
+  });
+
+  test("an import comes back whole, without what was deleted from it earlier", async () => {
+    const before = ids();
+    store.importRows("ann", car, "b.csv", [row, { ...row, date: "2026-02-02" }, { ...row, date: "2026-02-03" }]);
+    const [imp] = store.importsFor("ann", car);
+    const [first] = store.eventsFor("ann", car).filter((e) => e.importId === imp.id);
+    store.deleteEvent("ann", car, first.id);
+    await new Promise((r) => setTimeout(r, 5));
+    store.undoImport("ann", car, imp.id);
+    expect(ids()).toEqual(before);
+    expect(store.importsFor("ann", car)).toEqual([]);
+    expect(store.deletedFor("ann").find((d) => d.id === imp.id)).toMatchObject({ kind: "import", entries: 2 });
+    expect(() => store.restoreImport("bob", car, imp.id)).toThrow(access.UserError);
+    store.restoreImport("ann", car, imp.id);
+    expect(ids()).toHaveLength(before.length + 2);
+    store.undoImport("ann", car, imp.id);
+    // Brought back by itself, it stays when the import is removed for good.
+    store.restoreEvent("ann", car, first.id);
+    const { purge } = await import("../../scripts/backup.mjs");
+    purge(undefined, Date.now() + 31 * 86_400_000);
+    expect(ids()).toEqual([...before, first.id].sort());
+    expect(() => store.restoreImport("ann", car, imp.id)).toThrow(/any more/);
+    store.deleteEvent("ann", car, first.id);
+  });
+
+  test("a deleted car is out of reach for everyone until its owner brings it back", () => {
+    const c = store.createVehicle("ann", base);
+    store.acceptInvite("cat", store.createInvite("ann", c));
+    const waiting = store.createInvite("ann", c);
+    store.saveEvent("cat", c, null, repair);
+    expect(() => store.deleteVehicle("cat", c)).toThrow(access.UserError);
+    store.deleteVehicle("ann", c);
+    for (const who of ["ann", "cat"]) {
+      expect(access.vehicleFor(who, c)).toBeNull();
+      expect(() => store.eventsFor(who, c)).toThrow(access.UserError);
+    }
+    expect(store.readInvite(waiting)).toBeNull();
+    expect(store.deletedFor("cat")).toEqual([]);
+    expect(() => store.restoreVehicle("cat", c)).toThrow(access.UserError);
+    expect(() => store.restoreVehicle("bob", c)).toThrow(access.UserError);
+    store.restoreVehicle("ann", c);
+    expect(store.eventsFor("cat", c)).toHaveLength(1);
+    store.removePerson("ann", c, "cat");
+    store.deleteVehicle("ann", c);
+  });
+
+  test("after 30 days it can't be brought back", async () => {
+    const [id] = ids();
+    store.deleteEvent("ann", car, id);
+    const { db } = await import("@/db");
+    const { events } = await import("@/db/schema");
+    db.update(events).set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) }).where(eq(events.id, id)).run();
+    expect(store.deletedFor("ann").some((d) => d.id === id)).toBe(false);
+    expect(() => store.restoreEvent("ann", car, id)).toThrow(/any more/);
+    db.update(events).set({ deletedAt: null }).where(eq(events.id, id)).run();
+  });
+
+  test("a category only deleted entries use can't be removed yet", () => {
+    store.saveCategory("ann", null, "Parking");
+    const c = store.getCategories("ann").find((x) => x.name === "Parking")!;
+    store.saveEvent("ann", car, null, { ...repair, items: [{ categoryId: c.id, description: "Garage", cost: 5 }] });
+    const e = store.eventsFor("ann", car).find((x) => x.items[0].categoryId === c.id)!;
+    store.deleteEvent("ann", car, e.id);
+    expect(() => store.deleteCategory("ann", c.id)).toThrow(/deleted lately/);
+  });
+});
+
 describe("sharing", () => {
   const share = () => store.acceptInvite("bob", store.createInvite("ann", car));
   const bobsCat = () => store.getCategories("bob").find((c) => c.name === "Detailing" && c.userId === "bob")!;
@@ -175,9 +261,14 @@ describe("sharing", () => {
   });
 });
 
-test("deleting an account's cars removes everything under them", () => {
+test("deleting an account's cars removes everything under them, lately deleted ones too", async () => {
   store.createVehicle("cat", base);
+  store.deleteVehicle("ann", store.createVehicle("ann", base));
   store.deleteUserCars("ann");
+  const { db } = await import("@/db");
+  const { user, vehicleMembers } = await import("@/db/schema");
+  expect(db.select().from(vehicleMembers).where(eq(vehicleMembers.userId, "ann")).all()).toEqual([]);
+  db.delete(user).where(eq(user.id, "ann")).run();
   expect(store.garageFor("ann")).toEqual([]);
   expect(store.garageFor("cat")).toHaveLength(1);
 });

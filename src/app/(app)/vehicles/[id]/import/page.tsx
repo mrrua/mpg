@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FormHead } from "@/components/form-head";
 import { ImportWizard } from "@/components/import-wizard";
 import { ConfirmButton } from "@/components/ui";
-import { undoImport } from "@/lib/actions";
+import { restore, undoImport } from "@/lib/actions";
 import { vehiclePage } from "@/lib/pages";
 import { eventKeys, eventsFor, getCategories, importsFor } from "@/lib/store";
 import { formatDate } from "@/lib/units";
@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {past.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span className="min-w-0 break-words"><strong>{i.fileName}</strong><span className="block text-sm text-muted">{i.rowCount} {i.rowCount === 1 ? "entry" : "entries"} on {formatDate(i.createdAt.toISOString().slice(0, 10))}</span></span>
-                <ConfirmButton label="Undo import" confirm="Remove them" question="Remove every entry this import added, including any you’ve edited since?" action={undoImport.bind(null, vehicle.id, i.id)} />
+                <ConfirmButton label="Undo import" confirm="Remove them" question="Remove every entry this import added, including any you’ve edited since? You can bring them back for 30 days." action={undoImport.bind(null, vehicle.id, i.id)} undo={{ said: "Import removed", action: restore.bind(null, "import", vehicle.id, i.id) }} />
               </li>
             ))}
           </ul>

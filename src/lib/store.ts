@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { db } from "@/db";
 import { categories, eventItems, events, fuelDetails, imports, invites, preferences, reminders, user, vehicleMembers, vehicles } from "@/db/schema";
 import { mustHaveVehicle, mustOwnVehicle, UserError, vehiclesFor, type Role, type Vehicle } from "./access";
@@ -27,12 +28,12 @@ export type Category = typeof categories.$inferSelect;
 export function getCategories(userId: string, vehicleId?: string): Category[] {
   const cars = vehicleId
     ? [mustHaveVehicle(userId, vehicleId).id]
-    : db.select({ id: vehicleMembers.vehicleId }).from(vehicleMembers).where(eq(vehicleMembers.userId, userId));
+    : vehiclesFor(userId).map((v) => v.id);
   const used = db
     .select({ id: eventItems.categoryId })
     .from(eventItems)
     .innerJoin(events, eq(events.id, eventItems.eventId))
-    .where(inArray(events.vehicleId, cars));
+    .where(and(inArray(events.vehicleId, cars), isNull(events.deletedAt)));
   const rows = db
     .select()
     .from(categories)
@@ -55,7 +56,10 @@ export function saveCategory(userId: string, id: string | null, name: string) {
 export function deleteCategory(userId: string, id: string) {
   const own = db.select().from(categories).where(and(eq(categories.id, id), eq(categories.userId, userId))).get();
   if (!own) throw new UserError("That category isn’t yours to delete.");
-  const used = db.select({ n: count() }).from(eventItems).where(eq(eventItems.categoryId, id)).get()!.n;
+  const uses = db.select({ n: count(), live: count(sql`CASE WHEN ${events.deletedAt} IS NULL AND ${vehicles.deletedAt} IS NULL THEN 1 END`) }).from(eventItems).innerJoin(events, eq(events.id, eventItems.eventId)).innerJoin(vehicles, eq(vehicles.id, events.vehicleId))
+    .where(eq(eventItems.categoryId, id)).get()!;
+  const used = uses.live;
+  if (uses.n && !used) throw new UserError(`${own.name} is used on something you deleted lately, which can still be brought back. Try again in 30 days.`);
   if (used) throw new UserError(`${own.name} is used on ${used} ${used === 1 ? "entry" : "entries"}. Move them to another category first.`);
   db.delete(categories).where(eq(categories.id, id)).run();
 }
@@ -80,13 +84,16 @@ export function updateVehicle(userId: string, vehicleId: string, fields: Partial
 
 export function deleteVehicle(userId: string, vehicleId: string) {
   mustOwnVehicle(userId, vehicleId);
-  db.delete(vehicles).where(eq(vehicles.id, vehicleId)).run();
+  db.transaction((tx) => {
+    tx.delete(invites).where(eq(invites.vehicleId, vehicleId)).run();
+    tx.update(vehicles).set({ deletedAt: new Date() }).where(eq(vehicles.id, vehicleId)).run();
+  });
 }
 
-/** Before an account goes: its own cars are deleted, and cars shared with it stay whole for the others. */
+/** Before an account goes: its own cars are deleted for good, lately deleted ones too, and cars shared with it stay whole for the others. */
 export function deleteUserCars(userId: string) {
   db.transaction((tx) => {
-    for (const v of vehiclesFor(userId)) {
+    for (const v of tx.select({ id: vehicleMembers.vehicleId, role: vehicleMembers.role }).from(vehicleMembers).where(eq(vehicleMembers.userId, userId)).all()) {
       if (v.role === "owner") tx.delete(vehicles).where(eq(vehicles.id, v.id)).run();
       else leave(tx, v.id, userId);
     }
@@ -146,7 +153,7 @@ export function readInvite(token: string) {
     .from(invites)
     .innerJoin(vehicles, eq(vehicles.id, invites.vehicleId))
     .innerJoin(user, eq(user.id, invites.invitedBy))
-    .where(and(eq(invites.tokenHash, hash(token)), gt(invites.expiresAt, new Date())))
+    .where(and(eq(invites.tokenHash, hash(token)), gt(invites.expiresAt, new Date()), isNull(vehicles.deletedAt)))
     .get() ?? null;
 }
 
@@ -200,23 +207,27 @@ export type EventRecord = typeof events.$inferSelect & {
   items: EventItem[];
   /** The name of whoever logged it, while they have an account. */
   by: string | null;
+  /** The name of whoever changed it last, if anyone did. */
+  changedBy: string | null;
 };
+const changer = alias(user, "changer");
 
 function loadEvents(vehicleIds: string[]): EventRecord[] {
   if (!vehicleIds.length) return [];
   const rows = db
-    .select({ events, fuel_details: fuelDetails, by: user.name })
+    .select({ events, fuel_details: fuelDetails, by: user.name, changedBy: changer.name })
     .from(events)
     .leftJoin(fuelDetails, eq(fuelDetails.eventId, events.id))
     .leftJoin(user, eq(user.id, events.createdBy))
-    .where(inArray(events.vehicleId, vehicleIds))
+    .leftJoin(changer, eq(changer.id, events.updatedBy))
+    .where(and(inArray(events.vehicleId, vehicleIds), isNull(events.deletedAt)))
     .orderBy(desc(events.date), desc(events.odometer), desc(events.createdAt))
     .all();
   const items = db
     .select({ id: eventItems.id, eventId: eventItems.eventId, categoryId: eventItems.categoryId, description: eventItems.description, cost: eventItems.cost })
     .from(eventItems)
     .innerJoin(events, eq(events.id, eventItems.eventId))
-    .where(inArray(events.vehicleId, vehicleIds))
+    .where(and(inArray(events.vehicleId, vehicleIds), isNull(events.deletedAt)))
     .all();
   const byEvent = Map.groupBy(items, (i) => i.eventId);
   return rows.map((r) => ({
@@ -226,6 +237,7 @@ function loadEvents(vehicleIds: string[]): EventRecord[] {
     },
     items: byEvent.get(r.events.id) ?? [],
     by: r.by,
+    changedBy: r.changedBy,
   }));
 }
 
@@ -265,16 +277,17 @@ export function saveEvent(userId: string, vehicleId: string, eventId: string | n
   checkCategories(userId, vehicleId, f.items.map((i) => i.categoryId));
   db.transaction((tx) => {
     if (!eventId) return insertEvent(tx, vehicleId, userId, f);
-    const old = tx.select().from(events).where(and(eq(events.id, eventId), eq(events.vehicleId, vehicleId))).get();
+    const old = tx.select().from(events).where(and(eq(events.id, eventId), eq(events.vehicleId, vehicleId), isNull(events.deletedAt))).get();
     if (!old) throw new UserError("That entry was already deleted.");
     tx.delete(events).where(eq(events.id, eventId)).run();
     insertEvent(tx, vehicleId, old.createdBy, f, eventId, old.importId, old.createdAt);
+    tx.update(events).set({ updatedBy: userId, updatedAt: new Date() }).where(eq(events.id, eventId)).run();
   });
 }
 
 export function deleteEvent(userId: string, vehicleId: string, eventId: string) {
   mustHaveVehicle(userId, vehicleId);
-  db.delete(events).where(and(eq(events.id, eventId), eq(events.vehicleId, vehicleId))).run();
+  db.update(events).set({ deletedAt: new Date(), deletedBy: userId }).where(and(eq(events.id, eventId), eq(events.vehicleId, vehicleId), isNull(events.deletedAt))).run();
 }
 
 /* ---- Imports ---- */
@@ -307,13 +320,91 @@ export const eventKeys = (userId: string, vehicleId: string) =>
 
 export function importsFor(userId: string, vehicleId: string) {
   mustHaveVehicle(userId, vehicleId);
-  return db.select().from(imports).where(eq(imports.vehicleId, vehicleId)).orderBy(desc(imports.createdAt)).all();
+  return db.select().from(imports).where(and(eq(imports.vehicleId, vehicleId), isNull(imports.deletedAt))).orderBy(desc(imports.createdAt)).all();
 }
 
-/** Events hang off the import, so removing it removes them. */
+/** Takes its entries with it. Any deleted one by one before keep their own date, so they don't come back with it. */
 export function undoImport(userId: string, vehicleId: string, importId: string) {
   mustHaveVehicle(userId, vehicleId);
-  db.delete(imports).where(and(eq(imports.id, importId), eq(imports.vehicleId, vehicleId))).run();
+  const gone = { deletedAt: new Date(), deletedBy: userId };
+  db.transaction((tx) => {
+    const { changes } = tx.update(imports).set(gone).where(and(eq(imports.id, importId), eq(imports.vehicleId, vehicleId), isNull(imports.deletedAt))).run();
+    if (changes) tx.update(events).set(gone).where(and(eq(events.importId, importId), isNull(events.deletedAt))).run();
+  });
+}
+
+/* ---- Recently deleted ---- */
+
+export const KEPT_DAYS = 30;
+const keptSince = () => new Date(Date.now() - KEPT_DAYS * 86_400_000);
+
+export type Deleted =
+  | { kind: "vehicle"; id: string; vehicleId: string; car: string; at: Date; by: null }
+  | { kind: "import"; id: string; vehicleId: string; car: string; at: Date; by: string | null; fileName: string; entries: number }
+  | { kind: "entry"; id: string; vehicleId: string; car: string; at: Date; by: string | null; type: EventFields["type"]; date: string; items: { categoryId: string; description: string | null; cost: number }[] };
+
+/** What this person could bring back, newest first. Entries that went with a whole import are counted under it. */
+export function deletedFor(userId: string): Deleted[] {
+  const since = keptSince();
+  const cars = db.select({ id: vehicles.id, name: vehicles.name, at: vehicles.deletedAt }).from(vehicles).innerJoin(vehicleMembers, eq(vehicleMembers.vehicleId, vehicles.id))
+    .where(and(eq(vehicleMembers.userId, userId), eq(vehicleMembers.role, "owner"), gt(vehicles.deletedAt, since))).all();
+  const mine = new Map(vehiclesFor(userId).map((v) => [v.id, v.name]));
+  const ids = [...mine.keys()];
+  const files = db.select({ i: imports, by: user.name }).from(imports).leftJoin(user, eq(user.id, imports.deletedBy))
+    .where(and(inArray(imports.vehicleId, ids), gt(imports.deletedAt, since))).all();
+  const batch = new Map(files.map(({ i }) => [i.id, { at: i.deletedAt!.getTime(), n: 0 }]));
+  const gone = db.select({ e: events, by: user.name }).from(events).leftJoin(user, eq(user.id, events.deletedBy))
+    .where(and(inArray(events.vehicleId, ids), gt(events.deletedAt, since))).all()
+    .filter(({ e }) => {
+      const b = e.importId ? batch.get(e.importId) : undefined;
+      if (b?.at !== e.deletedAt!.getTime()) return true;
+      b.n++;
+      return false;
+    });
+  const items = Map.groupBy(
+    db.select({ eventId: eventItems.eventId, categoryId: eventItems.categoryId, description: eventItems.description, cost: eventItems.cost }).from(eventItems)
+      .innerJoin(events, eq(events.id, eventItems.eventId)).where(and(inArray(events.vehicleId, ids), isNotNull(events.deletedAt))).all(),
+    (i) => i.eventId,
+  );
+  return [
+    ...cars.map((c) => ({ kind: "vehicle" as const, id: c.id, vehicleId: c.id, car: c.name, at: c.at!, by: null })),
+    ...files.map(({ i, by }) => ({ kind: "import" as const, id: i.id, vehicleId: i.vehicleId, car: mine.get(i.vehicleId)!, at: i.deletedAt!, by, fileName: i.fileName, entries: batch.get(i.id)!.n })),
+    ...gone.map(({ e, by }) => ({ kind: "entry" as const, id: e.id, vehicleId: e.vehicleId, car: mine.get(e.vehicleId)!, at: e.deletedAt!, by, type: e.type, date: e.date, items: items.get(e.id) ?? [] })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+const TOO_LATE = "That can’t be brought back any more.";
+
+export function restoreEvent(userId: string, vehicleId: string, eventId: string) {
+  mustHaveVehicle(userId, vehicleId);
+  db.transaction((tx) => {
+    const e = tx.select().from(events).where(and(eq(events.id, eventId), eq(events.vehicleId, vehicleId))).get();
+    if (e && !e.deletedAt) return; // Someone else got there first.
+    if (!e || e.deletedAt! <= keptSince()) throw new UserError(TOO_LATE);
+    // Its import may be gone too. On its own now, it isn't removed for good along with that.
+    const undone = e.importId && tx.select({ at: imports.deletedAt }).from(imports).where(eq(imports.id, e.importId)).get()?.at;
+    tx.update(events).set({ deletedAt: null, deletedBy: null, ...(undone && { importId: null }) }).where(eq(events.id, eventId)).run();
+  });
+}
+
+export function restoreImport(userId: string, vehicleId: string, importId: string) {
+  mustHaveVehicle(userId, vehicleId);
+  db.transaction((tx) => {
+    const i = tx.select().from(imports).where(and(eq(imports.id, importId), eq(imports.vehicleId, vehicleId))).get();
+    if (i && !i.deletedAt) return;
+    if (!i || i.deletedAt! <= keptSince()) throw new UserError(TOO_LATE);
+    tx.update(events).set({ deletedAt: null, deletedBy: null }).where(and(eq(events.importId, importId), eq(events.deletedAt, i.deletedAt!))).run();
+    tx.update(imports).set({ deletedAt: null, deletedBy: null }).where(eq(imports.id, importId)).run();
+  });
+}
+
+/** Only its owner can, and everyone who was on it gets it back. */
+export function restoreVehicle(userId: string, vehicleId: string) {
+  const v = db.select({ at: vehicles.deletedAt }).from(vehicles).innerJoin(vehicleMembers, eq(vehicleMembers.vehicleId, vehicles.id))
+    .where(and(eq(vehicles.id, vehicleId), eq(vehicleMembers.userId, userId), eq(vehicleMembers.role, "owner"))).get();
+  if (v && !v.at) return;
+  if (!v || v.at! <= keptSince()) throw new UserError(TOO_LATE);
+  db.update(vehicles).set({ deletedAt: null }).where(eq(vehicles.id, vehicleId)).run();
 }
 
 /* ---- Reminders ---- */

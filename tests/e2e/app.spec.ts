@@ -96,7 +96,52 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await page.getByRole("button", { name: "Save fill-up" }).click();
     await expect(page.getByText(/doesn’t fit with 51,000 mi/)).toBeVisible();
     await expect(page.getByRole("button", { name: "It’s right, save it" })).toBeInViewport({ ratio: 1 });
+    page.once("dialog", (d) => d.accept());
     await page.getByRole("link", { name: "Cancel" }).click();
+    await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  });
+
+  await test.step("slips are questioned, typing is kept, and leaving asks first", async () => {
+    const car = page.url();
+    await page.getByRole("link", { name: "Add fill-up" }).click();
+    await expect(page.getByText("Last time it was $3.04/gal.")).toBeVisible();
+    await page.getByLabel("Date").fill("2062-03-20");
+    await page.getByLabel("Odometer").fill("52,900");
+    await page.getByLabel("Amount").fill("10");
+    await page.getByLabel("Total").fill("30");
+    await page.getByLabel("Station").fill("Costco");
+    await page.getByLabel("Notes").fill("Windy");
+    await page.getByRole("button", { name: "Save fill-up" }).click();
+    await expect(page.getByText("Mar 20, 2062 hasn’t happened yet.")).toBeVisible();
+    await expect(page.getByText(/1,900 mi on 10 gal is 190\.0 MPG/)).toBeVisible();
+
+    const types = page.getByRole("navigation", { name: "Entry type" });
+    await types.getByRole("link", { name: "Service" }).click();
+    await expect(page.getByLabel("Shop")).toHaveValue("Costco");
+    await expect(page.getByLabel("Odometer")).toHaveValue("52,900");
+    await page.getByLabel("Description").fill("Wipers");
+    await types.getByRole("link", { name: "Fill-up" }).click();
+    await expect(page.getByLabel("Amount")).toHaveValue("10");
+    await expect(page.getByLabel("Price/gal")).toHaveValue("3.000");
+    await expect(page.getByLabel("Notes")).toHaveValue("Windy");
+
+    // The back button asks. Staying keeps everything; leaving goes back past the form once.
+    let asked = 0;
+    page.once("dialog", (d) => { asked++; return d.dismiss(); });
+    await page.evaluate(() => window.history.back());
+    await expect.poll(() => asked).toBe(1);
+    await expect(page.getByLabel("Station")).toHaveValue("Costco");
+    await expect(page.getByLabel("Odometer")).toHaveValue("52,900");
+    page.once("dialog", (d) => { asked++; return d.accept(); });
+    await page.evaluate(() => window.history.back());
+    await expect(page).toHaveURL(car);
+    expect(asked).toBe(2);
+
+    // Untouched, it doesn't ask, and nothing from before is left in it.
+    await page.getByRole("link", { name: "Add fill-up" }).click();
+    await expect(page.getByLabel("Station")).toHaveValue("");
+    await page.getByRole("link", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(car);
   });
 
   await test.step("filters change the cost per mile", async () => {
@@ -139,7 +184,14 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await expect(page.getByRole("link", { name: "Add Oil change to calendar" })).toBeVisible();
     const ics = await page.request.get((await page.getByRole("link", { name: "Add Oil change to calendar" }).getAttribute("href"))!);
     expect(await ics.text()).toContain("SUMMARY:Oil change: Wagon");
-    // Deleting that entry puts the reminder back where it was.
+    // Deleting that entry puts the reminder back where it was, and undoing that restarts it.
+    await page.getByRole("link", { name: /^Oil change.*\$0\.00/ }).click();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await expect(page.getByText("Was due Mar 20, 2026")).toBeVisible();
+    await page.getByTestId("saved").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByTestId("saved")).toHaveText("Brought back");
+    await expect(page.getByText("Was due Mar 20, 2026")).toBeHidden();
     await page.getByRole("link", { name: /^Oil change.*\$0\.00/ }).click();
     await page.getByRole("button", { name: "Delete entry" }).click();
     await page.getByRole("button", { name: "Delete it" }).click();
@@ -298,6 +350,28 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await page.getByRole("button", { name: "Delete entry" }).click();
     await page.getByRole("button", { name: "Delete it" }).click();
     await expect(page.getByTestId("cost-per")).toHaveText("10.0¢");
+    await page.getByRole("link", { name: "Recently deleted" }).click();
+    await page.getByRole("button", { name: "Bring back Oil change, Two tires" }).click();
+    await expect(page.getByRole("button", { name: "Bring back Oil change, Two tires" })).toBeHidden();
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Wagon", exact: true }).click();
+    await expect(page.getByTestId("cost-per")).toHaveText("40.0¢");
+    await page.getByRole("link", { name: /Oil change, Two tires/ }).click();
+    await page.getByRole("button", { name: "Delete entry" }).click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await expect(page.getByTestId("cost-per")).toHaveText("10.0¢");
+  });
+
+  await test.step("delete the car and bring it back", async () => {
+    await page.getByRole("link", { name: "Edit vehicle" }).click();
+    await page.getByRole("button", { name: "Delete vehicle" }).click();
+    await page.getByRole("button", { name: "Delete it all" }).click();
+    await expect(page.getByRole("heading", { name: "Your garage is empty" })).toBeVisible();
+    await page.getByRole("link", { name: "Bring back something you deleted" }).click();
+    await page.getByRole("button", { name: "Bring back Wagon" }).click();
+    await expect(page.getByRole("button", { name: "Bring back Wagon" })).toBeHidden();
+    await page.goto("/garage");
+    await expect(page.getByRole("link", { name: "Wagon", exact: true })).toBeVisible();
   });
 
   await test.step("units convert", async () => {
@@ -346,7 +420,7 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
   await test.step("no sideways scrolling", async () => {
     await page.goto("/");
     await expect(page).toHaveURL(/garage/);
-    for (const url of ["/garage", "/reports", "/settings", "/vehicles/new", "/trip"]) {
+    for (const url of ["/garage", "/reports", "/settings", "/deleted", "/vehicles/new", "/trip"]) {
       await page.goto(url);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), url).toBeLessThanOrEqual(0);
     }

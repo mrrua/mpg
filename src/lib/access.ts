@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicleMembers, vehicles } from "@/db/schema";
 
@@ -8,6 +8,7 @@ export type Vehicle = typeof vehicles.$inferSelect & { role: Role };
 const columns = { ...getTableColumns(vehicles), role: vehicleMembers.role };
 
 /* Every read or change to a vehicle, and anything under it, starts here.
+ * A deleted car is out of reach until its owner brings it back.
  * Everyone on a car can work with its entries and reminders. Only its owner can change, share or delete the car itself. */
 
 export function vehiclesFor(userId: string): Vehicle[] {
@@ -15,7 +16,7 @@ export function vehiclesFor(userId: string): Vehicle[] {
     .select(columns)
     .from(vehicles)
     .innerJoin(vehicleMembers, eq(vehicleMembers.vehicleId, vehicles.id))
-    .where(eq(vehicleMembers.userId, userId))
+    .where(and(eq(vehicleMembers.userId, userId), isNull(vehicles.deletedAt)))
     .orderBy(vehicles.archived, vehicles.createdAt)
     .all();
 }
@@ -26,7 +27,7 @@ export function vehicleFor(userId: string, vehicleId: string): Vehicle | null {
       .select(columns)
       .from(vehicles)
       .innerJoin(vehicleMembers, eq(vehicleMembers.vehicleId, vehicles.id))
-      .where(and(eq(vehicleMembers.userId, userId), eq(vehicles.id, vehicleId)))
+      .where(and(eq(vehicleMembers.userId, userId), eq(vehicles.id, vehicleId), isNull(vehicles.deletedAt)))
       .get() ?? null
   );
 }

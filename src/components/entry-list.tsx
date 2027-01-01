@@ -6,8 +6,8 @@ import { Icon } from "./icons";
 
 export type EntryNames = { names: Map<string, string>; credit: Set<string> };
 
-export const entryTitle = (e: EventRecord, { names }: EntryNames) =>
-  e.type === "fuel" ? "Fill-up" : e.items.map((i) => i.description || names.get(i.categoryId)).join(", ");
+export const entryTitle = (e: { type: string; items: { categoryId: string; description: string | null }[] }, { names }: EntryNames) =>
+  e.type === "fuel" ? "Fill-up" : e.items.map((i) => i.description || names.get(i.categoryId) || "Entry").join(", ");
 export const entryTotal = (e: EventRecord, { credit }: EntryNames) =>
   e.items.reduce((n, i) => n + (credit.has(i.categoryId) ? -i.cost : i.cost), 0);
 

@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { saveEvent, type EventInput } from "@/lib/actions";
+import { carry, dropDraft, heldDraft, holdDraft, settleDraft, switchDraft, type Draft, type FuelBox as Fuel } from "@/lib/draft";
 import { parseEntry } from "@/lib/entry";
 import type { OpenTank } from "@/lib/metrics";
+import type { Suggestions } from "@/lib/suggest";
 import { distanceWord, efficiencyLabel, efficiencyValue, fromMetres, formatUnitPrice, toMetres, toMilli, toMillilitres, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
-import { Answer, Check, ErrorNote, Field, Select, Submit, useSave } from "./ui";
+import { useUnsaved } from "./use-unsaved";
+import { Check, Field, Problem, Select, Submit, useSave } from "./ui";
 
-type Fuel = "volume" | "price" | "total";
 type Props = {
   vehicleId: string;
   eventId: string | null;
@@ -21,25 +23,37 @@ type Props = {
   /** What this fill-up is measured from. Null when there's no full tank before it, or it's an old entry. */
   tank: OpenTank | null;
   prefs: Prefs;
+  suggestions: Suggestions;
 };
 
-export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories, tank, prefs }: Props) {
-  const [v, setV] = useState(initial);
+export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories, tank, prefs, suggestions }: Props) {
+  // Coming from another car or type of entry, what was typed there comes along.
+  const [start] = useState(() => {
+    const held = eventId ? null : heldDraft();
+    return { carried: !!held, draft: held ? carry(held, initial, categories) : null };
+  });
+  const [v, setV] = useState(start.draft?.v ?? initial);
   const isFuel = v.type === "fuel";
   const { pending, problem, save, clear } = useSave();
   const router = useRouter();
   const back = `/vehicles/${vehicleId}`;
-  useToday(!initial.date, (d) => setV((o) => (o.date ? o : { ...o, date: d })));
+  useToday(!v.date, (d) => setV((o) => (o.date ? o : { ...o, date: d })));
+
+  const { touch, leave } = useUnsaved({ carried: start.carried, onKeep: switchDraft });
 
   const set = (patch: Partial<typeof v>) => {
+    touch();
     setV({ ...v, ...patch });
     if (problem?.warning) clear();
   };
   const text = (k: "date" | "odometer" | "vendor") => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ [k]: e.target.value }) });
 
   // The two fuel numbers touched last are kept; the third is worked out from them.
-  const [price, setPrice] = useState(() => solve({ volume: initial.volume, total: initial.items[0]?.cost ?? "", price: "" }, "price"));
-  const [touched, setTouched] = useState<Fuel[]>(["total", "volume"]);
+  const [price, setPrice] = useState(() => start.draft?.price ?? solve({ volume: initial.volume, total: initial.items[0]?.cost ?? "", price: "" }, "price"));
+  const [touched, setTouched] = useState<Fuel[]>(start.draft?.touched ?? ["total", "volume"]);
+  const parked = start.draft?.parked ?? null;
+  useEffect(() => { if (!eventId) holdDraft({ v, price, touched, parked } satisfies Draft); }, [eventId, v, price, touched, parked]);
+  useEffect(() => { settleDraft(); return dropDraft; }, []);
 
   function solve(n: Record<Fuel, string>, unknown: Fuel): string {
     const volume = parseEntry(n.volume, "decimal");
@@ -69,7 +83,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
   async function submit(confirmed: boolean) {
     if (!(await save(() => saveEvent(vehicleId, eventId, { ...v, confirmed })))) return;
     announce(eventId ? "Changes saved" : isFuel ? `Fill-up saved${live?.economy ? `: ${live.economy} ${efficiencyLabel(prefs)}` : ""}` : v.type === "service" ? "Service saved" : "Cost saved");
-    router.push(back);
+    leave(() => router.push(back));
   }
 
   // What the numbers typed so far say about this tank, before anything is saved.
@@ -99,7 +113,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
       {isFuel ? (
         <>
           <fieldset>
-            <legend className="mb-3 text-muted">Fill in any two and the third is worked out.</legend>
+            <legend className="mb-3 text-muted">Fill in any two and the third is worked out.{suggestions.lastPrice && ` Last time it was ${suggestions.lastPrice}.`}</legend>
             <div className="grid grid-cols-3 items-end gap-3">
               <Field label="Amount" suffix={units.volume} required {...fuel("volume", v.volume)} />
               <Field label={`Price/${units.volume}`} {...fuel("price", price)} />
@@ -113,12 +127,12 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
         </>
       ) : (
         <>
-          <Field label={v.type === "service" ? "Shop" : "Paid to"} suffix="optional" maxLength={120} {...text("vendor")} />
+          <Field label={v.type === "service" ? "Shop" : "Paid to"} suffix="optional" maxLength={120} options={suggestions.vendors} {...text("vendor")} />
           <fieldset className="space-y-4">
             <legend className="mb-3 text-lg font-bold">{v.type === "service" ? "What was done" : "What it was for"}</legend>
             {v.items.map((it, i) => (
               <div key={i} className="space-y-3 not-first-of-type:border-t not-first-of-type:border-line not-first-of-type:pt-5">
-                <Field label="Description" placeholder={v.type === "service" ? "Oil and filter change" : "Six-month policy"} maxLength={200}
+                <Field label="Description" placeholder={v.type === "service" ? "Oil and filter change" : "Six-month policy"} maxLength={200} options={suggestions.descriptions}
                   value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
                 <div className="grid gap-3 min-[360px]:grid-cols-[3fr_2fr]">
                   <Select label="Category" value={it.categoryId} onChange={(e) => setItem(i, { categoryId: e.target.value })}>
@@ -159,23 +173,23 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
       )}
 
       <div className="panel mt-4 space-y-5 p-5 sm:p-7">
-        {isFuel && <Field label="Station" suffix="optional" maxLength={120} {...text("vendor")} />}
+        {isFuel && (
+          <div>
+            <Field label="Station" suffix="optional" maxLength={120} options={suggestions.vendors} {...text("vendor")} />
+            {suggestions.chips.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Used lately">
+                {suggestions.chips.map((name) => <button key={name} type="button" className="btn min-h-11 max-w-full px-3.5 text-sm" aria-pressed={v.vendor === name} onClick={() => set({ vendor: v.vendor === name ? "" : name })}><span className="truncate">{name}</span></button>)}
+              </div>
+            )}
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="notes">Notes <span className="font-normal text-muted">(optional)</span></label>
           <textarea id="notes" className="input" rows={3} maxLength={2000} value={v.notes} onChange={(e) => set({ notes: e.target.value })} />
         </div>
       </div>
 
-      <Answer to={problem}>
-      {problem?.warning
-        ? (
-          <div className="note-warn space-y-3" role="alert">
-            <p>{problem.error}</p>
-            <button type="button" className="btn" disabled={pending} onClick={() => submit(true)}>It’s right, save it</button>
-          </div>
-        )
-        : <ErrorNote>{problem?.error}</ErrorNote>}
-      </Answer>
+      <Problem problem={problem} pending={pending} onConfirm={() => submit(true)} />
       {/* Directly in the form: it can only stay in view as far as its parent reaches. */}
       <div className="glass save-bar mt-4">
         <Submit className="btn btn-main min-h-14 flex-1 text-lg" pending={pending} busy="Saving">{eventId ? "Save changes" : isFuel ? "Save fill-up" : v.type === "service" ? "Save service" : "Save cost"}</Submit>

@@ -2,7 +2,7 @@
 export const PATH_HEADER = "x-mpg-path";
 
 const INVITE = /^\/invite\/[\w-]{20,64}$/;
-const APP = /^\/(garage|log|reports|settings|trip|vehicles)(\/[\w-]+)*(\?[\w=&%.+-]*)?$/;
+const APP = /^\/(deleted|garage|log|reports|settings|trip|vehicles)(\/[\w-]+)*(\?[\w=&%.+-]*)?$/;
 
 /** Signing up only leads on to an invite. */
 export const invitePage = (s: unknown) => (typeof s === "string" && INVITE.test(s) ? s : undefined);
