@@ -2,6 +2,10 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.8.1 (2027-01-01)
+
+- Groundwork for fairer login limits. mpg now notes in its log which kinds of visitor address the host passes on, but never the addresses themselves. Nothing changes in how you use it
+
 ## 0.8.0 (2027-01-01)
 
 - **Undo:** deleted entries, imports and vehicles can be brought back for 30 days. Tap **Undo** right after deleting, or open **Recently deleted** in Settings. Only a car's owner can bring the car back
