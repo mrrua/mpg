@@ -5,22 +5,26 @@ import { TrendChart } from "@/components/charts";
 import { BackLink, LinkHint } from "@/components/chrome";
 import { EntryRow, entryTotal } from "@/components/entry-list";
 import { Figure } from "@/components/figure";
+import { HistorySearch } from "@/components/history-search";
 import { Icon, type IconName } from "@/components/icons";
 import { MileBar } from "@/components/mile-bar";
 import { NoteList } from "@/components/note-list";
 import { ReminderList } from "@/components/reminder-list";
 import { breakdown } from "@/lib/breakdown";
+import { HISTORY_TYPES, searchHistory } from "@/lib/history";
 import { chartSlots } from "@/lib/looks";
 import { monthOf, oddReadings } from "@/lib/metrics";
 import { notesFor } from "@/lib/notes";
 import { vehiclePage } from "@/lib/pages";
 import { reminderStates } from "@/lib/reminders";
-import { defaultFilter, deletedFor, garageFor, getCategories, type EventRecord } from "@/lib/store";
+import { datesFor, defaultFilter, deletedFor, garageFor, getCategories, type EventRecord } from "@/lib/store";
 import { summarize } from "@/lib/summary";
 import { distanceWord, efficiencyLabel, efficiencyValue, formatDate, formatDistance, formatEfficiency, formatMoney, formatMonth, formatVolume } from "@/lib/units";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ all?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 const PAGE = 40;
+/** What a phone shows before the rest of the page. */
+const RECENT = 5;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await vehiclePage(params)).vehicle.name };
@@ -35,14 +39,21 @@ export default async function VehiclePage({ params, searchParams }: Props) {
   const v = garage.find((g) => g.id === vehicle.id)!;
   const s = summarize(v.metric, filter, prefs);
   const parts = breakdown([v.metric], { from: null, to: null }, filter, categories, prefs);
-  const shown = (await searchParams).all ? v.events : v.events.slice(0, PAGE);
+  const search = await searchParams;
+  const q = typeof search.q === "string" ? search.q.slice(0, 100) : "";
+  const type = HISTORY_TYPES.find((t) => t.key === search.type)?.key ?? "all";
+  const searching = !!q.trim() || type !== "all";
+  const found = searchHistory(v.events, q, type, cats.names);
+  const shown = search.all ? found : found.slice(0, PAGE);
+  const short = !search.all && !searching;
+  const recent = new Set(shown.slice(0, RECENT));
   const months = Map.groupBy(shown, (e) => monthOf(e.date));
-  const monthTotal = (m: string) => v.events.filter((e) => monthOf(e.date) === m).reduce((n, e) => n + entryTotal(e, cats), 0);
+  const monthTotal = (m: string) => found.filter((e) => monthOf(e.date) === m).reduce((n, e) => n + entryTotal(e, cats), 0);
   const word = distanceWord(prefs.distanceUnit);
   const base = `/vehicles/${v.id}`;
   const tanks = [...s.segments.values()].map((t) => ({ x: Date.parse(`${t.date}T00:00:00Z`), tank: efficiencyValue(t.distance, t.volume, prefs) }));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = datesFor(user.id)();
   const due = reminderStates(v, today);
 
   const odd = oddReadings(v.metric);
@@ -57,6 +68,29 @@ export default async function VehiclePage({ params, searchParams }: Props) {
     const tank = s.segments.get(e.id);
     return tank && formatEfficiency(tank.distance, tank.volume, prefs);
   };
+
+  const every = (() => {
+    const p = new URLSearchParams({ ...(q && { q }), ...(type !== "all" && { type }), all: "1" });
+    return `${base}?${p}`;
+  })();
+  const list = (
+    <>
+      {searching && (
+        <p className="mt-4 text-muted" role="status">
+          {found.length ? `${found.length} ${found.length === 1 ? "entry" : "entries"}, ${formatMoney(found.reduce((n, e) => n + entryTotal(e, cats), 0), prefs)}` : "Nothing in this car’s history matches."}
+        </p>
+      )}
+      {[...months].map(([m, list]) => (
+        <div key={m} className={`mt-6 ${short && !list.some((e) => recent.has(e)) ? "max-lg:hidden" : ""}`}>
+          <h3 className="mb-1 flex justify-between gap-3 border-b border-line pb-2 text-sm font-semibold text-muted"><span>{formatMonth(m)}</span><span className="num">{formatMoney(monthTotal(m), prefs)}</span></h3>
+          <ul>{list.map((e) => <EntryRow key={e.id} className={short && !recent.has(e) ? "max-lg:hidden" : ""} e={e} detail={detail(e)} aside={aside(e)} cats={cats} prefs={prefs} />)}</ul>
+        </div>
+      ))}
+      {!search.all && found.length > (short ? RECENT : PAGE) && (
+        <Link className={`btn mt-5 w-full ${found.length > PAGE ? "" : "lg:hidden"}`} href={every} scroll={false}>Show all {found.length} entries</Link>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -101,9 +135,20 @@ export default async function VehiclePage({ params, searchParams }: Props) {
         </section>
       )}
 
-      <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-start">
-        <div className="space-y-4 sm:space-y-5 lg:order-2">
-          {due.length > 0 && <ReminderList base={base} vehicleId={v.id} due={due} prefs={prefs} />}
+      <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+        {due.length > 0 && <div className="lg:col-start-2"><ReminderList base={base} vehicleId={v.id} due={due} prefs={prefs} /></div>}
+
+        <section className="panel p-5 sm:p-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2>History</h2>
+            <Link className="link link-tap" href={`${base}/import`}>Import a CSV</Link>
+          </div>
+          {v.events.length === 0 && <p className="mt-3 text-muted">Nothing logged yet. Add your next fill-up, or import records you already keep in a spreadsheet.</p>}
+          {v.events.length > RECENT || searching ? <HistorySearch base={base} q={q} type={type}>{list}</HistorySearch> : list}
+          {deleted && <p className="mt-5 border-t border-line pt-4"><Link className="link link-tap" href="/deleted">Recently deleted</Link></p>}
+        </section>
+
+        <div className="space-y-4 sm:space-y-5 lg:col-start-2">
           {notes.length > 0 && (
             <section className="panel p-5 sm:p-7">
               <h2>Worth knowing</h2>
@@ -148,22 +193,6 @@ export default async function VehiclePage({ params, searchParams }: Props) {
             </ul>
           </section>
         </div>
-
-        <section className="panel p-5 sm:p-7">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2>History</h2>
-            <Link className="link link-tap" href={`${base}/import`}>Import a CSV</Link>
-          </div>
-          {v.events.length === 0 && <p className="mt-3 text-muted">Nothing logged yet. Add your next fill-up, or import records you already keep in a spreadsheet.</p>}
-          {[...months].map(([m, list]) => (
-            <div key={m} className="mt-6">
-              <h3 className="mb-1 flex justify-between gap-3 border-b border-line pb-2 text-sm font-semibold text-muted"><span>{formatMonth(m)}</span><span className="num">{formatMoney(monthTotal(m), prefs)}</span></h3>
-              <ul>{list.map((e) => <EntryRow key={e.id} e={e} detail={detail(e)} aside={aside(e)} cats={cats} prefs={prefs} />)}</ul>
-            </div>
-          ))}
-          {shown.length < v.events.length && <Link className="btn mt-5 w-full" href={`${base}?all=1`} scroll={false}>Show all {v.events.length} entries</Link>}
-          {deleted && <p className="mt-5 border-t border-line pt-4"><Link className="link link-tap" href="/deleted">Recently deleted</Link></p>}
-        </section>
       </div>
     </>
   );

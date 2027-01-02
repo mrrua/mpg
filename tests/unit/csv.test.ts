@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { duplicateKey, exampleFile, exampleKeys, guessDateFormat, guessDecimal, parseDate, parseNumber, parseRow, readLayout, safeCell, type ParseOptions } from "@/lib/csv";
+import { duplicateKey, exampleFile, exampleKeys, guessDateFormat, guessDecimal, isLogged, loggedKeys, parseDate, parseNumber, parseRow, readLayout, safeCell, toVisits, unguard, type ParseOptions } from "@/lib/csv";
 import { toMetres, toMillilitres } from "@/lib/units";
 
 const o: ParseOptions = { dateFormat: "mdy", decimal: ".", distanceUnit: "mi", volumeUnit: "gal_us" };
@@ -92,7 +92,7 @@ test("rows that can't be used say why", () => {
   expect(err({ date: "1/5/2026", cost: "40", category: "Oil change" })).toBe("“Oil change” isn’t one of your categories");
   expect(err({ date: "1/5/2026", cost: "40" })).toBe("No category");
   expect(err({ date: "1/5/2026", odometer: "5", volume: "10", cost: "40", category: "tires" })).toMatch(/can’t have a fuel amount/);
-  expect(err({ date: "1/5/2026", cost: "-3" })).toMatch(/negative/);
+  expect(err({ date: "1/5/2026", odometer: "5", volume: "10", cost: "-3" })).toMatch(/negative/);
 });
 
 test("duplicates and formula cells", () => {
@@ -102,7 +102,7 @@ test("duplicates and formula cells", () => {
 });
 
 test("recognizes the app's own export", () => {
-  expect(readLayout(["Date", "Vehicle", "Odometer (mi)", "Category", "Description", "Fuel amount (gal)", "Price per gal", "Total cost (USD)", "Full tank", "Missed fill-up", "Vendor", "Notes"], us)).toMatchObject({ ignored: ["Vehicle", "Price per gal"], columns: {
+  expect(readLayout(["Date", "Vehicle", "Odometer (mi)", "Category", "Description", "Fuel amount (gal)", "Price per gal", "Total cost (USD)", "Full tank", "Missed fill-up", "Vendor", "Notes"], us)).toMatchObject({ ignored: ["Price per gal"], columns: { vehicle: "Vehicle",
     date: "Date", odometer: "Odometer (mi)", category: "Category", description: "Description", volume: "Fuel amount (gal)",
     cost: "Total cost (USD)", fullTank: "Full tank", missedPrevious: "Missed fill-up", vendor: "Vendor", notes: "Notes",
   } });
@@ -112,4 +112,41 @@ test("a date too far out to be real is a problem row", () => {
   const row = (date: string) => parseRow({ date, category: "Insurance", cost: "5" }, { ...o, dateFormat: "ymd" }, cats);
   for (const d of ["9999-12-31", "2100-01-02", "1899-12-31", "0100-01-01"]) expect(row(d)).toEqual({ ok: false, error: "The date should be between 1900 and 2100" });
   for (const d of ["1900-01-01", "2100-01-01"]) expect(row(d).ok).toBe(true);
+});
+
+test("money back", () => {
+  const cost = (raw: object) => { const r = parseRow({ date: "1/5/2026", ...raw }, o, [...cats, { id: "sale", name: "Sale", credit: true }]); return r.ok && r.row.cost; };
+  expect(cost({ cost: "-20", category: "Maintenance" })).toBe(-20000);
+  expect(cost({ cost: "($20.00)", category: "Maintenance" })).toBe(-20000);
+  // A sale is money in either way it's written.
+  expect(cost({ cost: "-8000", category: "Sale" })).toBe(8000000);
+  expect(cost({ cost: "8000", category: "Sale" })).toBe(8000000);
+});
+
+test("text that looks like a formula survives the trip out and back", () => {
+  for (const s of ["=1+1", "-20% coupon", "'-quoted", "''=x", "'90s radio", "O'Reilly", ""]) expect(unguard(safeCell(s))).toBe(s);
+  expect(parseRow({ date: "1/5/2026", cost: "5", category: "Tires", description: "'+2 spare", vendor: "'@Shop" }, o, cats)).toMatchObject({ row: { description: "+2 spare", vendor: "@Shop" } });
+});
+
+test("lines of a visit go back together, and are recognized whole, in part or alone", () => {
+  const row = (raw: object) => { const r = parseRow({ date: "1/5/2026", odometer: "45,000", ...raw }, o, cats); if (!r.ok) throw new Error(r.error); return r.row; };
+  const oil = row({ entry: "7", category: "Maintenance", cost: "60", vendor: "Joe's" });
+  const tires = row({ entry: "7", category: "Tires", cost: "240" });
+  const bill = row({ entry: "7", type: "Other cost", category: "Insurance", cost: "90", odometer: "" });
+  const [visit, other, ...rest] = toVisits([oil, tires, bill]);
+  expect(rest).toEqual([]);
+  expect(visit).toMatchObject({ type: "service", vendor: "Joe's", items: [{ cost: 60000 }, { cost: 240000 }] });
+  expect(other).toMatchObject({ type: "expense", items: [{ cost: 90000 }] });
+  expect(toVisits([{ ...oil, entry: null }, { ...tires, entry: null }])).toHaveLength(2);
+
+  const known = new Set(loggedKeys(visit));
+  expect(isLogged(visit, known)).toBe(true);
+  for (const r of [oil, tires]) expect(isLogged(toVisits([r])[0], known)).toBe(true);
+  expect(isLogged(toVisits([oil, row({ entry: "7", category: "Tires", cost: "9" })])[0], known)).toBe(false);
+  expect(isLogged(toVisits([row({ category: "Insurance", cost: "60" })])[0], known)).toBe(false);
+  // Shown with one decimal, a reading moves a little.
+  for (let m = 72_000_000; m < 72_000_400; m += 7) {
+    const at = { ...visit, odometer: m };
+    expect(isLogged({ ...at, odometer: toMetres(Number((m / 1609.344).toFixed(1)), "mi") }, new Set(loggedKeys(at)))).toBe(true);
+  }
 });

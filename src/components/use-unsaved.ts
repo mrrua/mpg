@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
+import { isReloading } from "./use-kept";
 
 const QUESTION = "Leave without saving? What you typed will be lost.";
 
@@ -59,7 +60,7 @@ export function useUnsaved({ carried = false, onKeep }: { carried?: boolean; onK
         window.history.back();
       }
     };
-    const close = (e: BeforeUnloadEvent) => { if (typed.current) e.preventDefault(); };
+    const close = (e: BeforeUnloadEvent) => { if (typed.current && !isReloading()) e.preventDefault(); };
     document.addEventListener("click", click, true);
     window.addEventListener("popstate", back);
     window.addEventListener("beforeunload", close);

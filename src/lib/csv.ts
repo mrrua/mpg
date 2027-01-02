@@ -13,6 +13,9 @@ export const FIELDS = [
   { key: "missedPrevious", heading: "Missed fill-up", required: false },
   { key: "vendor", heading: "Vendor", required: false },
   { key: "notes", heading: "Notes", required: false },
+  { key: "vehicle", heading: "Vehicle", required: false },
+  { key: "entry", heading: "Entry number", required: false },
+  { key: "type", heading: "Entry type", required: false },
 ] as const;
 
 export type FieldKey = (typeof FIELDS)[number]["key"];
@@ -24,7 +27,7 @@ export type ParseOptions = {
   distanceUnit: DistanceUnit;
   volumeUnit: VolumeUnit;
 };
-export type CategoryRef = { id: string; name: string };
+export type CategoryRef = { id: string; name: string; credit?: boolean };
 export type ParsedRow = {
   type: "fuel" | "service" | "expense";
   date: string;
@@ -37,9 +40,13 @@ export type ParsedRow = {
   cost: number;
   vendor: string | null;
   notes: string | null;
+  /** Rows with the same one are lines of the same visit. */
+  entry: string | null;
 };
 export type RowResult = { ok: true; row: ParsedRow } | { ok: false; error: string };
 
+/** What the export writes under “Entry type”. */
+export const TYPE_NAMES = { fuel: "Fill-up", service: "Service", expense: "Other cost" } as const;
 export const SERVICE_CATEGORIES = new Set(["maintenance", "repair", "tires"]);
 
 const norm = (s: string) => s.toLowerCase().replace(/[_\-.?\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
@@ -164,7 +171,7 @@ function parseFlag(text: string | undefined, blank: boolean): boolean | null {
   return YES.has(s) ? true : NO.has(s) ? false : null;
 }
 
-const clip = (s: string | undefined, max: number) => s?.trim().slice(0, max) || null;
+const clip = (s: string | undefined, max: number) => unguard(s ?? "").trim().slice(0, max) || null;
 
 export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]): RowResult {
   const fail = (error: string): RowResult => ({ ok: false, error });
@@ -178,20 +185,22 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
   const [odometer, volume, cost] = [n("odometer"), n("volume"), n("cost")];
   for (const [label, v] of [["odometer", odometer], ["fuel amount", volume], ["cost", cost]] as const) {
     if (v !== null && Number.isNaN(v)) return fail(`The ${label} isn’t a number`);
-    if (v !== null && v < 0) return fail(`The ${label} is negative`);
+    if (v !== null && v < 0 && label !== "cost") return fail(`The ${label} is negative`);
     if (v !== null && v > 1e9) return fail(`The ${label} is too large`);
   }
 
   const isFuel = volume !== null && volume > 0;
   if (isFuel && odometer === null) return fail("A fill-up needs an odometer reading");
   if (cost === null) return fail("No cost");
+  if (isFuel && cost < 0) return fail("A fill-up’s cost is negative. Put money back on a row of its own, with a category");
+  if (Math.abs(cost) > 1e9) return fail("The cost is too large");
 
   const fullTank = parseFlag(raw.fullTank, true);
   const missedPrevious = parseFlag(raw.missedPrevious, false);
   if (isFuel && fullTank === null) return fail("Full tank should be yes or no");
   if (isFuel && missedPrevious === null) return fail("Missed fill-up should be yes or no");
 
-  const wanted = raw.category ? norm(raw.category) : "";
+  const wanted = raw.category ? norm(unguard(raw.category)) : "";
   const match = categories.find((c) => norm(c.name) === wanted || c.id === wanted);
   if (!isFuel && match?.id === "fuel") return fail("A fuel row needs a fuel amount");
   if (isFuel && match && match.id !== "fuel") return fail(`A ${match.name} row can’t have a fuel amount`);
@@ -199,10 +208,11 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
   if (wanted && !match) return fail(`“${raw.category!.trim().slice(0, 40)}” isn’t one of your categories`);
   const categoryId = match?.id ?? "fuel";
 
+  const type = norm(raw.type ?? "");
   return {
     ok: true,
     row: {
-      type: isFuel ? "fuel" : SERVICE_CATEGORIES.has(categoryId) ? "service" : "expense",
+      type: isFuel ? "fuel" : type === "service" ? "service" : type === "other cost" ? "expense" : SERVICE_CATEGORIES.has(categoryId) ? "service" : "expense",
       date,
       odometer: odometer === null ? null : toMetres(odometer, o.distanceUnit),
       volume: isFuel ? toMillilitres(volume!, o.volumeUnit) : null,
@@ -210,9 +220,11 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
       missedPrevious: missedPrevious ?? false,
       categoryId,
       description: clip(raw.description, 200),
-      cost: toMilli(cost),
+      // Below zero is money back. A category that's money coming in, such as a sale, already counts that way.
+      cost: match?.credit ? Math.abs(toMilli(cost)) : toMilli(cost),
       vendor: clip(raw.vendor, 120),
       notes: clip(raw.notes, 2000),
+      entry: raw.entry?.trim() || null,
     },
   };
 }
@@ -221,5 +233,40 @@ export function parseRow(raw: RawRow, o: ParseOptions, categories: CategoryRef[]
 export const duplicateKey = (r: { date: string; odometer: number | null; cost: number }) =>
   `${r.date}|${r.odometer === null ? "" : Math.round(r.odometer / 200)}|${Math.round(r.cost / 10)}`;
 
-/** Text cells that start like a formula would run when the file is opened in a spreadsheet. */
-export const safeCell = (s: string | null) => (s && /^[=+\-@\t\r]/.test(s) ? `'${s}` : (s ?? ""));
+/** One entry: a fill-up, or everything done and paid for in one visit. */
+export type Visit = Pick<ParsedRow, "type" | "date" | "odometer" | "volume" | "fullTank" | "missedPrevious" | "vendor" | "notes"> & {
+  items: Pick<ParsedRow, "categoryId" | "description" | "cost">[];
+};
+
+/** Puts the lines of each visit back together. Without an entry number, every row is an entry of its own. */
+export function toVisits<R extends ParsedRow>(rows: R[]): (Visit & { rows: R[] })[] {
+  const groups = Map.groupBy(rows, (r) => (r.entry && r.type !== "fuel" ? `${r.entry}|${r.date}|${r.odometer}` : r));
+  return [...groups.values()].map((rows) => {
+    const [{ date, odometer, volume, fullTank, missedPrevious }] = rows;
+    return {
+      type: rows.find((r) => r.type === "service")?.type ?? rows[0].type,
+      date, odometer, volume, fullTank, missedPrevious,
+      vendor: rows.find((r) => r.vendor)?.vendor ?? null, notes: rows.find((r) => r.notes)?.notes ?? null,
+      items: rows.map(({ categoryId, description, cost }) => ({ categoryId, description, cost })), rows,
+    };
+  });
+}
+
+type Logged = Pick<Visit, "date" | "odometer" | "items">;
+const total = (v: Logged) => v.items.reduce((n, i) => n + i.cost, 0);
+
+/** What an entry already logged is recognized by: its total, and each of its lines. */
+export const loggedKeys = (v: Logged) => [duplicateKey({ ...v, cost: total(v) }), ...v.items.map((i) => `${duplicateKey({ ...v, cost: i.cost })}|${i.categoryId}`)];
+
+/** Whether a visit is already there, whole or as lines of another. A filtered export leaves some lines out, and older ones had no entry numbers. */
+export function isLogged(v: Logged, known: ReadonlySet<string>): boolean {
+  // Writing a reading in miles or km can move it by half a tenth, sometimes into the next step of the key.
+  const readings = v.odometer === null ? [null] : [v.odometer - 85, v.odometer + 85];
+  const has = (cost: number, end = "") => readings.some((odometer) => known.has(duplicateKey({ date: v.date, odometer, cost }) + end));
+  return has(total(v)) || v.items.every((i) => has(i.cost, `|${i.categoryId}`));
+}
+
+/** Text cells that start like a formula would run when the file is opened in a spreadsheet, so those get a ' in front. */
+export const safeCell = (s: string | null) => (s && /^'*[=+\-@\t\r]/.test(s) ? `'${s}` : (s ?? ""));
+/** Takes that ' off again. */
+export const unguard = (s: string) => (/^'+[=+\-@\t\r]/.test(s) ? s.slice(1) : s);

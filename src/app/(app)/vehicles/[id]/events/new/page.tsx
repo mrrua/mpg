@@ -24,9 +24,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const v = garage.find((g) => g.id === vehicle.id)!;
   const cars = garage.filter((g) => !g.archived || g.id === v.id);
   const all = getCategories(user.id, vehicle.id);
-  // Logging a reminder starts with its name filled in, which is also what restarts it.
+  // Logging a reminder starts with its name filled in and its box ticked.
   const due = v.reminders.find((r) => r.id === reminder);
-  const before = due && lastMatch(due.name, v.events);
+  const before = due && lastMatch(due, v.events);
   // Filed like last time, or by its name: “Registration” goes under Registration and tax.
   const usual = due && (before?.categoryId ?? all.find((c) => c.id !== "fuel" && mentions(c.name, due.name))?.id ?? "maintenance");
   const type = asked === "fuel" || asked === "service" || asked === "expense" ? asked : !usual ? "fuel" : SERVICE_CATEGORIES.has(usual) ? "service" : "expense";
@@ -42,12 +42,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {TYPES.map(([t, label]) => <Link key={t} href={`/vehicles/${v.id}/events/new?type=${t}${keep}`} replace aria-current={t === type ? "true" : undefined}>{label}</Link>)}
       </nav>
       <EventForm
-        key={`${v.id}-${type}`} vehicleId={v.id} eventId={null} units={formUnits(prefs)} categories={categories}
+        key={`${v.id}-${type}`} vehicleId={v.id} eventId={null} units={formUnits(prefs)} categories={categories} reminders={v.reminders.map(({ id, name }) => ({ id, name }))}
         lastOdometer={formatDistance(readings(v.metric).at(-1)!.odometer, prefs)} tank={openTank(v.metric)} prefs={prefs}
         suggestions={{ ...names, lastPrice: lastPrice === null ? null : fuelPrice(lastPrice, prefs) }}
         initial={{
           type, date: "", odometer: "", vendor: "", notes: "", volume: "", fullTank: true, missedPrevious: false,
-          items: [{ categoryId: type === "fuel" ? "fuel" : category.id, description: type === "fuel" ? "" : (due?.name ?? ""), cost: "" }],
+          items: [{ categoryId: type === "fuel" ? "fuel" : category.id, description: type === "fuel" ? "" : (due?.name ?? ""), cost: "", back: false }],
+          reminders: due ? { [due.id]: true } : {},
         }}
       />
     </>

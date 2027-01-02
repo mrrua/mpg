@@ -3,12 +3,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { mustHaveVehicle, UserError } from "./access";
 import { requireUser } from "./auth";
-import { duplicateKey, FIELDS, parseRow, type ParsedRow } from "./csv";
-import { parseEntry, plausibleDate } from "./entry";
+import { FIELDS, isLogged, parseRow, toVisits, type ParsedRow } from "./csv";
+import { parseEntry, realDate } from "./entry";
 import { entryWarnings } from "./entry-check";
 import { BODIES, PAINTS } from "./looks";
 import { addDays, oddReadings } from "./metrics";
 import * as store from "./store";
+import { isTimeZone } from "./today";
 import { CURRENCIES, formatDate, formatDistance, toMetres, toMilli, toMillilitres } from "./units";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; warning?: boolean };
@@ -37,7 +38,7 @@ const optional = (max: number) =>
 const date = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.")
-  .refine((s) => plausibleDate(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Enter a real date.");
+  .refine(realDate, "Enter a real date.");
 const number = (label: string, comma: "thousands" | "decimal") =>
   z.string().max(30).transform((s, ctx) => {
     const n = parseEntry(s, comma);
@@ -121,9 +122,11 @@ const eventInput = z.object({
   fullTank: z.boolean(),
   missedPrevious: z.boolean(),
   items: z
-    .array(z.object({ categoryId: id, description: optional(200), cost: number("Cost", "thousands") }))
+    .array(z.object({ categoryId: id, description: optional(200), cost: number("Cost", "thousands"), /** Money back, such as a refund or discount. */ back: z.boolean() }))
     .min(1, "Add at least one line.")
     .max(50),
+  /** For each reminder that was offered, whether it was ticked. */
+  reminders: z.record(id, z.boolean()),
   confirmed: z.boolean(),
 });
 export type EventInput = z.input<typeof eventInput>;
@@ -143,23 +146,27 @@ export async function saveEvent(vehicleId: string, eventId: string | null, input
 
     const fuel = isFuel ? { volume, fullTank: e.fullTank, missedPrevious: e.missedPrevious } : null;
     const lines = isFuel ? e.items.slice(0, 1) : e.items;
+    const credit = new Set(store.getCategories(userId, vehicleId).filter((c) => c.credit).map((c) => c.id));
+    const items = lines.map((i) => ({
+      categoryId: isFuel ? "fuel" : i.categoryId, description: i.description,
+      // A category that's money coming in, such as a sale, is already counted that way.
+      cost: i.back && !isFuel && !credit.has(i.categoryId) ? -toMilli(i.cost) : toMilli(i.cost),
+    }));
     if (!e.confirmed) {
       const sum = (list: { cost: number }[]) => list.reduce((n, i) => n + i.cost, 0);
       const warnings = entryWarnings(
         { date: vehicle.startDate, odometer: vehicle.startOdometer },
         store.eventsFor(userId, vehicleId).map((o) => ({ id: o.id, date: o.date, odometer: o.odometer, fuel: o.fuel, cost: sum(o.items) })),
-        { id: eventId ?? "new", date: e.date, odometer, fuel, cost: toMilli(sum(lines)) },
-        new Date().toISOString().slice(0, 10), prefs,
+        { id: eventId ?? "new", date: e.date, odometer, fuel, cost: sum(items) },
+        store.datesFor(userId)(), prefs,
       );
       if (warnings.length) throw new Doubt(warnings.join("\n"));
     }
 
     store.saveEvent(userId, vehicleId, eventId, {
       type: e.type, date: e.date, odometer, vendor: e.vendor, notes: e.notes,
-      fuel,
-      items: lines.map((i) => ({
-        categoryId: isFuel ? "fuel" : i.categoryId, description: i.description, cost: toMilli(i.cost),
-      })),
+      fuel, items,
+      reminders: isFuel ? {} : e.reminders,
     });
     return {};
   });
@@ -199,12 +206,24 @@ export async function saveReminder(vehicleId: string, reminderId: string | null,
     const everyDistance = distance("Distance", r.everyDistance);
     if (everyDistance === 0) throw new UserError("The distance should be more than zero.");
     if (!everyDistance && !r.everyMonths) throw new UserError("Enter a distance, a number of months, or both.");
-    // A day's grace, since the server's clock may be behind the person's.
-    if (r.last && r.last.date > addDays(new Date().toISOString().slice(0, 10), 1)) throw new UserError("The last time can’t be in the future.");
+    // A day's grace, in case their time zone isn't known yet.
+    if (r.last && r.last.date > addDays(store.datesFor(userId)(), 1)) throw new UserError("The last time can’t be in the future.");
     store.saveReminder(userId, id.parse(vehicleId), reminderId && id.parse(reminderId), {
       name: r.name, everyDistance, everyMonths: r.everyMonths ? Number(r.everyMonths) : null,
       lastDate: r.last?.date ?? null, lastOdometer: r.last ? distance("Odometer", r.last.odometer) : null,
     });
+    return {};
+  });
+}
+
+/** Starts a reminder over from today without logging anything. Gives back what it was, so it can be undone. */
+export async function markReminderDone(vehicleId: string, reminderId: string) {
+  return run((userId) => ({ before: store.setLastDone(userId, id.parse(vehicleId), id.parse(reminderId), { lastDate: store.datesFor(userId)(), lastOdometer: null }) }));
+}
+
+export async function unmarkReminderDone(vehicleId: string, reminderId: string, before: { lastDate: string | null; lastOdometer: number | null }) {
+  return run((userId) => {
+    store.setLastDone(userId, id.parse(vehicleId), id.parse(reminderId), z.object({ lastDate: date.nullable(), lastOdometer: z.number().int().nonnegative().max(1e13).nullable() }).parse(before));
     return {};
   });
 }
@@ -241,11 +260,12 @@ export async function importCsv(vehicleId: string, input: ImportInput) {
       const r = parseRow(raw, options, cats);
       if (!r.ok) {
         if (!skipErrors) throw new UserError(`Row ${i + 2}: ${r.error}. Nothing was imported.`);
-      } else if (!skipDuplicates || !existing.has(duplicateKey(r.row))) good.push(r.row);
+      } else good.push(r.row);
     });
-    if (!good.length) throw new UserError("There are no rows to import.");
-    store.importRows(userId, vehicleId, fileName, good);
-    return { count: good.length };
+    const visits = toVisits(good).filter((v) => !skipDuplicates || !isLogged(v, existing));
+    if (!visits.length) throw new UserError("There are no rows to import.");
+    store.importRows(userId, vehicleId, fileName, visits);
+    return { count: visits.length };
   });
 }
 
@@ -263,6 +283,10 @@ const prefsInput = z.object({
 
 export async function savePrefs(input: z.input<typeof prefsInput>) {
   return run((userId) => (store.savePrefs(userId, prefsInput.parse(input)), {}));
+}
+
+export async function saveTimeZone(timeZone: string) {
+  return run((userId) => (store.saveTimeZone(userId, z.string().max(64).refine(isTimeZone, "That time zone isn’t known.").parse(timeZone)), {}));
 }
 
 const categoryName = z.string().trim().min(1, "Give the category a name.").max(40, "Keep the name under 40 characters.");

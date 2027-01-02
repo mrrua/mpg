@@ -29,9 +29,11 @@ Known for fast, simple logging: few fields and a quick entry at the pump. On a f
 - Accounts with email confirmation and password reset. Sign-up is open.
 - A garage of vehicles. Each has fill-ups, service visits with several lines, and other costs.
 - Reports on cost per mile, fuel economy and spending, filtered by date, vehicle and cost category. Filters live in the URL.
-- Reminders by distance, months or both. The due date is estimated from recent driving, and logging an entry with the same name restarts one. They show in the app and can be added to a calendar; mpg sends no messages.
+- Reminders by distance, months or both. The due date is estimated from recent driving, and an entry restarts the ones ticked on it, suggested by name. They can also be marked done without an entry. They show in the app and can be added to a calendar; mpg sends no messages.
 - Trip cost for each car, from its average fuel economy, the last fuel price paid and its other costs per mile.
-- CSV import in one set layout, given as an example file, with a preview and undo. CSV export.
+- CSV import in one set layout, given as an example file, with a preview and undo. CSV export, which imports again without losing or repeating entries.
+- Each car's history can be searched and narrowed to one type of entry.
+- Refunds and discounts are lines marked as money back, and lower the car's costs.
 - Miles or kilometers, US gallons, UK gallons or liters, and a choice of currency without conversion.
 - An installable web app that needs a connection to save. A failed save keeps what was typed.
 - Purchase and sale are left out of cost per mile until turned on.

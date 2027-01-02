@@ -13,5 +13,5 @@ export const formUnits = (p: Prefs) => ({
 /** Fuel has its own form. Service work comes first when logging service, last otherwise. */
 export function formCategories(cats: Category[], type: string) {
   const rank = (c: Category) => (SERVICE_CATEGORIES.has(c.id) === (type === "service") ? 0 : 1);
-  return cats.filter((c) => c.id !== "fuel").sort((a, b) => rank(a) - rank(b)).map((c) => ({ id: c.id, name: c.name }));
+  return cats.filter((c) => c.id !== "fuel").sort((a, b) => rank(a) - rank(b)).map((c) => ({ id: c.id, name: c.name, credit: c.credit }));
 }

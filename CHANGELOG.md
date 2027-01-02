@@ -2,6 +2,18 @@
 
 Versions are `MAJOR.MINOR.PATCH`. The rules are in [AGENTS.md](AGENTS.md#releases).
 
+## 0.9.0 (2027-01-02)
+
+- **Search:** find any entry in a car's history by what was done, the shop or your notes, or show only fill-ups, service or other costs. The matches are counted and added up
+- On a phone, a car's latest entries now come near the top of its page, with the rest one tap away
+- **Money back:** tick a box on a cost to log a refund, rebate or discount. It lowers what the car costs. In an import, put a minus in front
+- **Reminders:** when you log service or another cost, tick which reminders it takes care of. mpg still ticks them for you when the description has the same name, and now you can change that. **Done today** starts one over without logging anything
+- **Exports can be imported again:** every entry comes back whole, including visits with several lines. Importing into the same car adds nothing twice. If a file has more than one car, mpg asks which to import
+- Today's date is now your own. In the evening, mpg could already count it as tomorrow. It uses the time zone your phone or computer is set to, which is saved with your account
+- In Reports, a From date later than the To date is swapped for you, and dates that don't exist are ignored
+- If mpg is updated while you're filling in a form, it says so and offers to reload. What you typed for an entry, reminder or vehicle is still there afterward
+- Visits over plain http are sent to the secure address, and your browser remembers to go there directly
+
 ## 0.8.3 (2027-01-01)
 
 - The installed app takes up far less space on the server, so updates are less likely to run out of room. Nothing changes in how you use it

@@ -10,7 +10,7 @@ import { breakdown, categorySlots } from "@/lib/breakdown";
 import { readFilters } from "@/lib/filters";
 import { chartSlots } from "@/lib/looks";
 import { costIn, distanceIn, fuelSegments, fuelUse, monthsIn, runningCostPerMetre, spendByCategory, spendByMonth } from "@/lib/metrics";
-import { garageFor, getCategories, getPrefs } from "@/lib/store";
+import { datesFor, garageFor, getCategories, getPrefs } from "@/lib/store";
 import {
   costPerDistance, distanceWord, efficiencyLabel, efficiencyValue, formatDistance, formatEfficiency, formatMoney, formatUnitPrice, fromMilli,
 } from "@/lib/units";
@@ -37,7 +37,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     </section>
   );
 
-  const filters = readFilters(params, garage.map((v) => v.id), cats);
+  const filters = readFilters(params, garage.map((v) => v.id), cats, datesFor(user.id)());
   const { range } = filters;
   const included = new Set(filters.categories);
   const slots = chartSlots(garage);

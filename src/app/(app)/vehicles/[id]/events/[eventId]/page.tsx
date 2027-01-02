@@ -6,7 +6,7 @@ import { ConfirmButton } from "@/components/ui";
 import { deleteEvent, restore } from "@/lib/actions";
 import { formCategories, formUnits } from "@/lib/event-form-props";
 import { vehiclePage } from "@/lib/pages";
-import { eventsFor, garageFor, getCategories, KEPT_DAYS } from "@/lib/store";
+import { datesFor, eventsFor, garageFor, getCategories, KEPT_DAYS } from "@/lib/store";
 import { suggest } from "@/lib/suggest";
 import { distanceInput, formatDate, moneyInput, volumeInput } from "@/lib/units";
 
@@ -25,20 +25,21 @@ export default async function Page({ params }: { params: Promise<{ id: string; e
   const { vendors, descriptions } = suggest(own.events, garage.filter((g) => g !== own).flatMap((g) => g.events), e.type);
   const who = own.people.length > 1 && [
     e.by && `Logged by ${e.createdBy === user.id ? "you" : e.by}.`,
-    e.changedBy && `Last changed by ${e.updatedBy === user.id ? "you" : e.changedBy} on ${formatDate(e.updatedAt!.toISOString().slice(0, 10))}.`,
+    e.changedBy && `Last changed by ${e.updatedBy === user.id ? "you" : e.changedBy} on ${formatDate(datesFor(user.id)(e.updatedAt!))}.`,
   ].filter(Boolean).join(" ");
   return (
     <>
       <FormHead v={vehicle} title={`Edit ${NAMES[e.type]}`} />
       <EventForm
-        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id, vehicle.id), e.type)} lastOdometer="" tank={null} prefs={prefs}
+        vehicleId={vehicle.id} eventId={e.id} units={formUnits(prefs)} categories={formCategories(getCategories(user.id, vehicle.id), e.type)} reminders={own.reminders.map(({ id, name }) => ({ id, name }))} lastOdometer="" tank={null} prefs={prefs}
         suggestions={{ vendors, descriptions, chips: [], lastPrice: null }}
         initial={{
           type: e.type, date: e.date, vendor: e.vendor ?? "", notes: e.notes ?? "",
           odometer: e.odometer === null ? "" : distanceInput(e.odometer, prefs.distanceUnit),
           volume: e.fuel ? volumeInput(e.fuel.volume, prefs.volumeUnit) : "",
           fullTank: e.fuel?.fullTank ?? true, missedPrevious: e.fuel?.missedPrevious ?? false,
-          items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: money(i.cost) })),
+          items: e.items.map((i) => ({ categoryId: i.categoryId, description: i.description ?? "", cost: money(Math.abs(i.cost)), back: i.cost < 0 })),
+          reminders: e.reminders,
         }}
       />
       <div className="panel mt-4 space-y-4 p-5 sm:p-7 lg:max-w-3xl">

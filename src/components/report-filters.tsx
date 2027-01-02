@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useRef, useTransition } from "react";
+import { plausibleDate } from "@/lib/entry";
 import { PRESETS, type Filters } from "@/lib/filters";
 import { Check, Field, Select } from "./ui";
 
@@ -39,6 +40,13 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
       router.replace(`/reports?${q}`, { scroll: false });
     });
   }
+  // The boxes keep what was typed, even when it was read the other way round.
+  const typed = filters.swapped ? { from: filters.range.to, to: filters.range.from } : filters.range;
+  // A whole date counts at once. One that's still being typed, or emptied, waits until the box is left.
+  const dates = (k: "from" | "to") => ({
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { if (plausibleDate(e.target.value)) apply({ [k]: e.target.value }); },
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => { if (e.target.value !== (typed[k] ?? "")) apply({ [k]: e.target.value || null }); },
+  });
   const toggle = (key: "v" | "c", all: Option[], chosen: string[], id: string) =>
     apply({ [key]: all.map((o) => o.id).filter((o) => (o === id) !== chosen.includes(o)).join(",") });
 
@@ -66,10 +74,11 @@ export function ReportFilters({ filters, vehicles, categories, children }: { fil
         </Select></div>
         {filters.preset === "custom" && (
           <div className="grid grid-cols-2 gap-3 max-sm:col-span-2">
-            <Field label="From" type="date" defaultValue={filters.range.from ?? ""} onBlur={(e) => apply({ from: e.target.value || null })} />
-            <Field label="To" type="date" defaultValue={filters.range.to ?? ""} onBlur={(e) => apply({ to: e.target.value || null })} />
+            <Field label="From" type="date" defaultValue={typed.from ?? ""} {...dates("from")} />
+            <Field label="To" type="date" defaultValue={typed.to ?? ""} {...dates("to")} />
           </div>
         )}
+        {filters.swapped && <p className="text-muted max-sm:col-span-2 sm:order-last sm:w-full" role="status">From is later than To, so these are the dates between them.</p>}
         {picker("Costs", "c", categories, picked.c)}
         {vehicles.length > 1 && picker("Vehicles", "v", vehicles, picked.v)}
       </div>

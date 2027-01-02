@@ -16,9 +16,9 @@ const state = (r: Partial<Reminder>, today: string, list = events) => reminderSt
 const text = (...a: Parameters<typeof state>) => reminderText(state(...a), DEFAULT_PREFS);
 
 test("finds the last time by the words in the description", () => {
-  expect(lastMatch("oil CHANGE", events)).toMatchObject({ date: "2026-01-31" });
-  expect(lastMatch("Oil", [entry("2026-01-01", 1, "Foil wrap")])).toBeNull();
-  expect(lastMatch("  ", events)).toBeNull();
+  expect(lastMatch({ name: "oil CHANGE" }, events)).toMatchObject({ date: "2026-01-31" });
+  expect(lastMatch({ name: "Oil" }, [entry("2026-01-01", 1, "Foil wrap")])).toBeNull();
+  expect(lastMatch({ name: "  " }, events)).toBeNull();
 });
 
 test("months keep the day, or stop at the month's end", () => {

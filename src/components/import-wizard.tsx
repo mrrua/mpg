@@ -3,7 +3,7 @@ import Link from "next/link";
 import Papa from "papaparse";
 import { useId, useMemo, useState } from "react";
 import { importCsv } from "@/lib/actions";
-import { duplicateKey, exampleKeys, FIELDS, guessDateFormat, guessDecimal, parseRow, readLayout, type CategoryRef, type DateFormat, type ParseOptions, type RawRow } from "@/lib/csv";
+import { duplicateKey, exampleKeys, FIELDS, guessDateFormat, guessDecimal, isLogged, parseRow, readLayout, toVisits, unguard, type CategoryRef, type DateFormat, type ParseOptions, type RawRow } from "@/lib/csv";
 import { checkImport, type Entry } from "@/lib/import-check";
 import type { FuelSegment, Reading } from "@/lib/metrics";
 import { distanceWord, formatDate, formatDistance, formatMoney, formatVolume, volumeShort, type Prefs } from "@/lib/units";
@@ -11,16 +11,19 @@ import { Check, ErrorNote, Select, Submit, useSave } from "./ui";
 
 type File_ = {
   name: string; rows: RawRow[];
+  /** The vehicles in a file that has several, and the one being imported. Null until one is picked. */
+  vehicles: string[]; vehicle: string | null;
   /** Where each row sits in the spreadsheet, counting the heading as row 1. */
   lines: number[];
   options: ParseOptions; ignored: string[]; examples: number; askDates: boolean;
 };
+const vehicleOf = (r: RawRow) => unguard(r.vehicle ?? "").trim();
 const PREVIEW = 50;
 /** Longer lists of warnings are cut, with a count of the rest. */
 const LISTED = 5;
 
 type Props = {
-  vehicleId: string; prefs: Prefs; categories: CategoryRef[]; existing: string[];
+  vehicleId: string; name: string; prefs: Prefs; categories: CategoryRef[]; existing: string[];
   /** What the rows are checked against: the starting odometer and everything logged so far. */
   start: Reading; logged: Entry[];
 };
@@ -42,7 +45,7 @@ function Gaps({ gaps, prefs, children, link }: { gaps: FuelSegment[]; prefs: Pre
   );
 }
 
-export function ImportWizard({ vehicleId, prefs, categories, existing, start, logged }: Props) {
+export function ImportWizard({ vehicleId, name, prefs, categories, existing, start, logged }: Props) {
   const inputId = useId();
   const [file, setFile] = useState<File_ | null>(null);
   const [fileError, setFileError] = useState("");
@@ -84,25 +87,27 @@ export function ImportWizard({ vehicleId, prefs, categories, existing, start, lo
         const rows = own.map(({ r }) => r);
         if (!rows.length) return setFileError("This file only has the example entries. Add your own under the headings and choose it again.");
         setSkipErrors(false);
-        setFile({ name: f.name, rows, lines: own.map(({ line }) => line), options, ignored, examples: all.length - rows.length, askDates: !dates });
+        const vehicles = [...new Set(rows.map(vehicleOf))];
+        const same = vehicles.find((c) => c.toLowerCase() === name.trim().toLowerCase());
+        setFile({ name: f.name, rows, vehicles, vehicle: vehicles.length > 1 ? (same ?? null) : vehicles[0], lines: own.map(({ line }) => line), options, ignored, examples: all.length - rows.length, askDates: !dates });
       },
     });
   }
 
-  const results = useMemo(() => {
+  const { results, visits } = useMemo(() => {
     const known = new Set(existing);
-    return (file?.rows ?? []).map((r) => {
-      const p = parseRow(r, file!.options, categories);
-      return { p, duplicate: p.ok && known.has(duplicateKey(p.row)) };
-    });
+    const read = (file?.rows ?? []).flatMap((r, i) => (vehicleOf(r) === file!.vehicle ? [{ i, p: parseRow(r, file!.options, categories) }] : []));
+    const visits = toVisits(read.flatMap(({ i, p }) => (p.ok ? [{ ...p.row, i }] : []))).map((v) => ({ ...v, duplicate: isLogged(v, known) }));
+    const twice = new Set(visits.flatMap((v) => (v.duplicate ? v.rows.map((r) => r.i) : [])));
+    return { results: read.map(({ i, p }) => ({ i, p, duplicate: twice.has(i) })), visits };
   }, [file, categories, existing]);
 
   const errors = results.filter((r) => !r.p.ok).length;
-  const duplicates = results.filter((r) => r.duplicate).length;
-  const ready = results.length - errors - (skipDuplicates ? duplicates : 0);
+  const duplicates = visits.filter((v) => v.duplicate).length;
+  const ready = visits.length - (skipDuplicates ? duplicates : 0);
   const names = new Map(categories.map((c) => [c.id, c.name]));
 
-  const { odd, gaps } = useMemo(() => checkImport(start, logged, results.flatMap(({ p, duplicate }, i): Entry[] => {
+  const { odd, gaps } = useMemo(() => checkImport(start, logged, results.flatMap(({ i, p, duplicate }): Entry[] => {
     if (!p.ok || (duplicate && skipDuplicates)) return [];
     const { date, odometer, volume, fullTank, missedPrevious } = p.row;
     return [{ id: `row-${i}`, date, odometer, fuel: volume === null ? null : { volume, fullTank, missedPrevious } }];
@@ -130,7 +135,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing, start, lo
   );
 
   // Problems first, since those are the rows that need a decision.
-  const order = results.map((r, i) => ({ ...r, i })).sort((a, b) => Number(a.p.ok) - Number(b.p.ok) || Number(oddRow.has(`row-${b.i}`)) - Number(oddRow.has(`row-${a.i}`)) || Number(b.duplicate) - Number(a.duplicate) || a.i - b.i);
+  const order = [...results].sort((a, b) => Number(a.p.ok) - Number(b.p.ok) || Number(oddRow.has(`row-${b.i}`)) - Number(oddRow.has(`row-${a.i}`)) || Number(b.duplicate) - Number(a.duplicate) || a.i - b.i);
 
   return (
     <div className="mt-4 space-y-4 sm:mt-5">
@@ -146,9 +151,9 @@ export function ImportWizard({ vehicleId, prefs, categories, existing, start, lo
             <dt>Category</dt><dd>One of yours: {categories.map((c) => c.name).join(", ")}.</dd>
             <dt>Description</dt><dd>What was done or paid for. Optional.</dd>
             <dt>Fuel amount</dt><dd>Only for fill-ups.</dd>
-            <dt>Total cost</dt><dd>What you paid in all, not the price per {volumeShort(prefs.volumeUnit) === "L" ? "liter" : "gallon"}.</dd>
+            <dt>Total cost</dt><dd>What you paid in all, not the price per {volumeShort(prefs.volumeUnit) === "L" ? "liter" : "gallon"}. Put a minus in front of money back, such as a refund.</dd>
             <dt>Full tank</dt><dd>Yes or no. Blank counts as yes.</dd>
-            <dt>Extra columns</dt><dd>You can add Vendor, Notes, and Missed fill-up (yes or no). A file exported from mpg works too.</dd>
+            <dt>Extra columns</dt><dd>You can add Vendor, Notes, and Missed fill-up (yes or no). Rows with the same date and Entry number become one entry. A file exported from mpg works too.</dd>
           </dl>
         </details>
       </section>
@@ -166,8 +171,17 @@ export function ImportWizard({ vehicleId, prefs, categories, existing, start, lo
           <section className="panel p-5 sm:p-7">
             <h2>Check before importing</h2>
             <p className="mb-3" role="status">
-              {results.length} rows: <strong>{ready} ready</strong>, {errors} with problems, {duplicates} already logged.
+              {results.length} {results.length === 1 ? "row" : "rows"}{visits.length + errors < results.length && `, ${visits.length} entries`}: <strong>{ready} ready</strong>, {errors} with problems, {duplicates} already logged.
             </p>
+            {file.vehicles.length > 1 && (
+              <div className="mb-4 max-w-xs">
+                <Select label={`This file has ${file.vehicles.length} vehicles. Import`} value={file.vehicle ?? "?"} onChange={(e) => setFile({ ...file, vehicle: e.target.value })}>
+                  {file.vehicle === null && <option value="?" disabled>Choose one</option>}
+                  {file.vehicles.map((c) => <option key={c} value={c}>{c || "Rows with no vehicle"}</option>)}
+                </Select>
+                <p className="mt-1 text-sm text-muted">It goes into {name}.</p>
+              </div>
+            )}
             {file.examples > 0 && <p className="mb-3 text-muted">{file.examples === 1 ? "1 example entry was" : `${file.examples} example entries were`} left out.</p>}
             {file.ignored.length > 0 && <p className="mb-3 break-words text-muted">Columns mpg doesn’t use: {file.ignored.join(", ")}.</p>}
             {file.askDates && (
@@ -235,7 +249,7 @@ export function ImportWizard({ vehicleId, prefs, categories, existing, start, lo
             <Submit
               className="btn btn-main mt-3 min-h-14 px-7 text-lg max-sm:w-full" pending={pending} busy="Importing" disabled={!ready || (errors > 0 && !skipErrors)}
               onClick={async () => {
-                const r = await save(() => importCsv(vehicleId, { fileName: file.name.slice(0, 200), options: file.options, rows: file.rows, skipErrors, skipDuplicates }));
+                const r = await save(() => importCsv(vehicleId, { fileName: file.name.slice(0, 200), options: file.options, rows: file.rows.filter((r) => vehicleOf(r) === file.vehicle), skipErrors, skipDuplicates }));
                 if (r) setDone({ count: r.count, gaps });
               }}
             >{`Import ${ready} ${ready === 1 ? "entry" : "entries"}`}</Submit>

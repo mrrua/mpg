@@ -2,6 +2,7 @@ import Link from "next/link";
 import { reminderText, type ReminderState } from "@/lib/reminders";
 import { formatDate, formatDistance, type Prefs } from "@/lib/units";
 import { LinkHint } from "./chrome";
+import { DoneButton } from "./done-button";
 
 export function ReminderList({ base, vehicleId, due, prefs }: { base: string; vehicleId: string; due: ReminderState[]; prefs: Prefs }) {
   return (
@@ -25,6 +26,7 @@ export function ReminderList({ base, vehicleId, due, prefs }: { base: string; ve
             </div>
             <p className="mt-2 text-sm text-muted">{r.last.logged ? "Last logged" : "Counting from"} {formatDate(r.last.date)}, {formatDistance(r.last.odometer, prefs)}</p>
             <p className="mt-1.5 flex flex-wrap gap-x-5 text-sm">
+              <DoneButton vehicleId={vehicleId} id={r.id} name={r.name} />
               <Link className="link link-tap" href={`${base}/reminders/${r.id}/edit`} aria-label={`Edit ${r.name}`}>Edit</Link>
               {r.state !== "over" && r.dueDate && <a className="link link-tap" href={`/api/reminder-calendar?vehicle=${vehicleId}&reminder=${r.id}`} download aria-label={`Add ${r.name} to calendar`}>Add to calendar</a>}
             </p>

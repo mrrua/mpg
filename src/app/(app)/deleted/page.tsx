@@ -3,7 +3,7 @@ import { BackLink } from "@/components/chrome";
 import { entryTitle } from "@/components/entry-list";
 import { RestoreButton } from "@/components/restore-button";
 import { requireUser } from "@/lib/auth";
-import { deletedFor, getCategories, getPrefs, KEPT_DAYS, type Deleted } from "@/lib/store";
+import { datesFor, deletedFor, getCategories, getPrefs, KEPT_DAYS, type Deleted } from "@/lib/store";
 import { formatDate, formatMoney } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Recently deleted" };
@@ -14,6 +14,7 @@ export default async function Page() {
   const prefs = getPrefs(user.id);
   const categories = getCategories(user.id);
   const cats = { names: new Map(categories.map((c) => [c.id, c.name])), credit: new Set(categories.filter((c) => c.credit).map((c) => c.id)) };
+  const dateOf = datesFor(user.id);
   const all = deletedFor(user.id);
   const title = (d: Deleted) => d.kind === "vehicle" ? d.car : d.kind === "import" ? d.fileName : entryTitle(d, cats);
   const about = (d: Deleted) => d.kind === "vehicle" ? "The vehicle and its whole history"
@@ -32,7 +33,7 @@ export default async function Page() {
                 <div className="min-w-0 flex-1 basis-48">
                   <h2 className="text-base font-bold break-words">{title(d)}</h2>
                   <p className="text-sm break-words text-muted">{about(d)}</p>
-                  <p className="text-sm text-muted">Deleted {formatDate(d.at.toISOString().slice(0, 10))}{d.by && ` by ${d.by}`}</p>
+                  <p className="text-sm text-muted">Deleted {formatDate(dateOf(d.at))}{d.by && ` by ${d.by}`}</p>
                 </div>
                 <RestoreButton kind={d.kind} vehicleId={d.vehicleId} id={d.id} name={title(d)} />
               </li>

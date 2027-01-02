@@ -26,7 +26,7 @@ export function entryWarnings(start: Reading, others: Checked[], entry: Checked,
   if (old && same(old, entry)) return [];
   const rest = others.filter((o) => o !== old);
   const out: string[] = [];
-  // A day's grace, since the server's clock may be behind the person's.
+  // A day's grace, in case their time zone isn't known yet.
   if (entry.date > addDays(today, 1)) out.push(`${formatDate(entry.date)} hasn’t happened yet. Check the date.`);
 
   const metric = (list: Checked[]) => ({ startDate: start.date, startOdometer: start.odometer, events: list.map((e) => ({ ...e, items: [] })) });

@@ -13,7 +13,7 @@ import { chartSlots } from "@/lib/looks";
 import { costIn } from "@/lib/metrics";
 import { notesFor } from "@/lib/notes";
 import { reminderStates, reminderText } from "@/lib/reminders";
-import { defaultFilter, deletedFor, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
+import { datesFor, defaultFilter, deletedFor, garageFor, getCategories, getPrefs, type GarageVehicle } from "@/lib/store";
 import { summarize } from "@/lib/summary";
 import { distanceWord, formatDistance, fromMilli } from "@/lib/units";
 
@@ -42,7 +42,7 @@ export default async function Garage() {
     </section>
   );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = datesFor(user.id)();
   const single = active.length === 1;
   const card = (v: GarageVehicle) => {
     const s = summarize(v.metric, filter, prefs);

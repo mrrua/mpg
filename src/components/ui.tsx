@@ -1,8 +1,9 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Result } from "@/lib/actions";
 import { announce } from "./saved-note";
+import { isKept, reloadKept } from "./use-kept";
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
@@ -33,8 +34,16 @@ export function Check({ label, ...props }: InputProps & { label: string }) {
   return <label className="check"><input type="checkbox" {...props} /><span>{label}</span></label>;
 }
 
+/** A page from before an update can't reach the new version's actions. */
+const UPDATED = "mpg was updated while this page was open. Reload it, then try again.";
+
 export function ErrorNote({ children }: { children?: React.ReactNode }) {
-  return <div role="alert">{children && <p className="note-error">{children}</p>}</div>;
+  return (
+    <div role="alert">
+      {children && <p className="note-error">{children}{children === UPDATED && isKept() && " What you typed will still be here."}</p>}
+      {children === UPDATED && <button type="button" className="btn mt-3" onClick={reloadKept}>Reload</button>}
+    </div>
+  );
 }
 
 /** A form's error, or a doubt about it that the person can overrule. */
@@ -71,8 +80,8 @@ export function useSave() {
       const r = await work();
       if (r.ok) return r;
       setProblem(r);
-    } catch {
-      setProblem({ error: "That didn’t save. Check your connection and try again. What you typed is still here." });
+    } catch (e) {
+      setProblem({ error: unstable_isUnrecognizedActionError(e) ? UPDATED : "That didn’t save. Check your connection and try again. What you typed is still here." });
     } finally {
       setPending(false);
     }

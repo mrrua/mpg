@@ -1,6 +1,6 @@
 import { currentUser } from "@/lib/auth";
 import { calendarFile, reminderState } from "@/lib/reminders";
-import { garageFor, getPrefs } from "@/lib/store";
+import { datesFor, garageFor, getPrefs } from "@/lib/store";
 
 /** One reminder as a calendar event, so a phone's own calendar can give the alert. */
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const r = v?.reminders.find((x) => x.id === q.get("reminder"));
   if (!v || !r) return new Response("That reminder isn’t in your garage", { status: 404 });
   const now = new Date();
-  const file = calendarFile(reminderState(r, v.metric, v.events, now.toISOString().slice(0, 10)), v.name, getPrefs(user.id), now);
+  const file = calendarFile(reminderState(r, v.metric, v.events, datesFor(user.id)(now)), v.name, getPrefs(user.id), now);
   if (!file) return new Response("There’s no date for this reminder yet", { status: 404 });
   return new Response(file, {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="mpg-reminder.ics"', "Cache-Control": "no-store" },

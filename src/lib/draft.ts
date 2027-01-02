@@ -17,7 +17,7 @@ export function carry(d: Draft, fresh: Values, categories: { id: string }[]): Dr
     : fuel ? from
     // Another car may not have every category.
     : from.map((i) => (known.has(i.categoryId) ? i : { ...i, categoryId: fresh.items[0].categoryId }));
-  return { ...d, v: { ...d.v, type: fresh.type, items }, parked: sameKind ? d.parked : d.v.items };
+  return { ...d, v: { ...d.v, type: fresh.type, items, reminders: { ...fresh.reminders, ...d.v.reminders } }, parked: sameKind ? d.parked : d.v.items };
 }
 
 /* Only ever set in the browser, by the form that's open. */

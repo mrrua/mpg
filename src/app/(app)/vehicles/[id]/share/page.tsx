@@ -4,7 +4,7 @@ import { InviteMaker } from "@/components/invite";
 import { ConfirmButton } from "@/components/ui";
 import { cancelInvite, leaveVehicle, removePerson } from "@/lib/actions";
 import { vehiclePage } from "@/lib/pages";
-import { invitesFor, peopleFor } from "@/lib/store";
+import { datesFor, invitesFor, peopleFor } from "@/lib/store";
 import { formatDate } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Share this car" };
@@ -45,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 <ul className="divide-y divide-line">
                   {pending.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <span>Works until {formatDate(i.expiresAt.toISOString().slice(0, 10))}</span>
+                      <span>Works until {formatDate(datesFor(user.id)(i.expiresAt))}</span>
                       <ConfirmButton label="Cancel link" confirm="Cancel it" question="Stop this link from working?" action={cancelInvite.bind(null, v.id, i.id)} />
                     </li>
                   ))}

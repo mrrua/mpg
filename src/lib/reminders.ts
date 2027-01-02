@@ -8,7 +8,11 @@ export type Reminder = {
   lastDate: string | null; lastOdometer: number | null;
   createdOn: string;
 };
-type Entry = { date: string; odometer: number | null; items: { description: string | null; categoryId: string }[] };
+type Entry = {
+  date: string; odometer: number | null; items: { description: string | null; categoryId: string }[];
+  /** What the person said about each reminder, by its id. */
+  reminders?: Record<string, boolean>;
+};
 export type Match = { date: string; odometer: number | null; categoryId: string };
 
 export type ReminderState = {
@@ -39,12 +43,14 @@ export function mentions(text: string, name: string): boolean {
   return wanted.length > 0 && wanted.every((w) => found.has(w));
 }
 
-/** The newest entry that mentions the reminder by name: “Oil change” is found in “Oil and filter change”. */
-export function lastMatch(name: string, entries: Entry[]): Match | null {
+/** The newest entry where the reminder was ticked. Where nobody said, one that mentions it by name: “Oil change” is found in “Oil and filter change”. */
+export function lastMatch({ id, name }: { id?: string | null; name: string }, entries: Entry[]): Match | null {
   let best: Match | null = null;
   for (const e of entries) {
     if (best && e.date <= best.date) continue;
-    const item = e.items.find((i) => i.description && mentions(i.description, name));
+    const said = id ? e.reminders?.[id] : undefined;
+    if (said === false) continue;
+    const item = e.items.find((i) => i.description && mentions(i.description, name)) ?? (said ? e.items[0] : undefined);
     if (item) best = { date: e.date, odometer: e.odometer, categoryId: item.categoryId };
   }
   return best;
@@ -72,7 +78,7 @@ export function reminderState(r: Reminder, metric: MetricVehicle, entries: Entry
   const list = readings(metric);
   const now = list[list.length - 1];
   const rate = drivingRate(list, today);
-  const match = lastMatch(r.name, entries);
+  const match = lastMatch(r, entries);
   const logged = !!match && (!r.lastDate || match.date >= r.lastDate);
   const date = logged ? match.date : (r.lastDate ?? r.createdOn);
   const last = { date, logged, odometer: (logged ? match.odometer : r.lastOdometer) ?? odometerAt(list, date) };

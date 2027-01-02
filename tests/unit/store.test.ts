@@ -83,9 +83,46 @@ test("private categories stay private, and can't be deleted while used", () => {
   expect(() => store.deleteCategory("bob", c.id)).toThrow(/used on 1 entry/);
 });
 
+test("what was ticked on an entry decides when a reminder starts over", async () => {
+  const { lastMatch } = await import("@/lib/reminders");
+  const mine = store.createVehicle("ann", base);
+  store.saveReminder("ann", mine, null, oil);
+  const get = () => store.garageFor("ann").find((v) => v.id === mine)!;
+  const { id } = get().reminders[0];
+  const last = () => lastMatch(get().reminders[0], get().events)?.date ?? null;
+  const visit = (date: string, description: string, done?: boolean) => ({ ...repair, date, items: [{ categoryId: "repair", description, cost: 1 }], reminders: done === undefined ? undefined : { [id]: done, elsewhere: true } });
+
+  store.saveEvent("ann", mine, null, visit("2026-01-05", "Oil change"));
+  expect(last()).toBe("2026-01-05");
+  store.saveEvent("ann", mine, null, visit("2026-01-06", "Big service", true));
+  expect(last()).toBe("2026-01-06");
+  const big = get().events.find((e) => e.date === "2026-01-06")!;
+  // Unticking, and saving again, sticks.
+  store.saveEvent("ann", mine, big.id, visit("2026-01-06", "Oil change looked at", false));
+  expect(last()).toBe("2026-01-05");
+  expect(get().events.find((e) => e.id === big.id)!.reminders).toEqual({ [id]: false });
+
+  const before = store.setLastDone("ann", mine, id, { lastDate: "2026-02-01", lastOdometer: null });
+  expect(before).toEqual({ lastDate: null, lastOdometer: null });
+  expect(get().reminders[0].lastDate).toBe("2026-02-01");
+  expect(() => store.setLastDone("bob", mine, id, before)).toThrow(access.UserError);
+  store.deleteReminder("ann", mine, id);
+  expect(get().events.every((e) => !Object.keys(e.reminders).length)).toBe(true);
+  store.deleteVehicle("ann", mine);
+});
+
+test("a time zone is kept per person, beside their units", () => {
+  store.saveTimeZone("cat", "Asia/Tokyo");
+  expect(store.datesFor("cat")(new Date("2026-03-01T20:00:00Z"))).toBe("2026-03-02");
+  expect(store.datesFor("bob")(new Date("2026-03-01T20:00:00Z"))).toBe("2026-03-01");
+  const prefs = store.getPrefs("cat");
+  store.savePrefs("cat", { ...prefs, currency: "JPY" });
+  expect(store.timeZoneOf("cat")).toBe("Asia/Tokyo");
+});
+
 test("an import can be undone without touching other entries", () => {
-  const row = { type: "fuel" as const, date: "2026-02-01", odometer: 1000, volume: 500, fullTank: true, missedPrevious: false, categoryId: "fuel", description: null, cost: 100, vendor: null, notes: null };
-  expect(() => store.importRows("ann", car, "bad.csv", [row, { ...row, categoryId: "nope" }])).toThrow(access.UserError);
+  const row = { type: "fuel" as const, date: "2026-02-01", odometer: 1000, volume: 500, fullTank: true, missedPrevious: false, items: [{ categoryId: "fuel", description: null, cost: 100 }], vendor: null, notes: null };
+  expect(() => store.importRows("ann", car, "bad.csv", [row, { ...row, items: [{ ...row.items[0], categoryId: "nope" }] }])).toThrow(access.UserError);
   expect(store.eventsFor("ann", car)).toHaveLength(1);
   store.importRows("ann", car, "a.csv", [row, row]);
   expect(store.eventsFor("ann", car)).toHaveLength(3);
@@ -95,7 +132,7 @@ test("an import can be undone without touching other entries", () => {
 
 describe("bringing things back", () => {
   const ids = () => store.eventsFor("ann", car).map((e) => e.id).sort();
-  const row = { type: "fuel" as const, date: "2026-02-01", odometer: 1000, volume: 500, fullTank: true, missedPrevious: false, categoryId: "fuel", description: null, cost: 100, vendor: null, notes: null };
+  const row = { type: "fuel" as const, date: "2026-02-01", odometer: 1000, volume: 500, fullTank: true, missedPrevious: false, items: [{ categoryId: "fuel", description: null, cost: 100 }], vendor: null, notes: null };
 
   test("a deleted entry is gone everywhere until it's restored, and only people on the car can do that", () => {
     const before = ids();

@@ -76,6 +76,8 @@ export const preferences = sqliteTable("preferences", {
   distanceUnit: text("distance_unit", { enum: ["mi", "km"] }).notNull().default("mi"),
   volumeUnit: text("volume_unit", { enum: ["gal_us", "gal_uk", "l"] }).notNull().default("gal_us"),
   currency: text("currency").notNull().default("USD"),
+  /** Where the person's device last was, such as America/Los_Angeles. Decides what “today” means. */
+  timeZone: text("time_zone"),
 });
 
 export const vehicles = sqliteTable("vehicles", {
@@ -209,4 +211,16 @@ export const reminders = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("reminder_vehicle_idx").on(t.vehicleId)],
+);
+
+/** What the person said about a reminder when saving an entry: that it was done then, or that it wasn't.
+ * With nothing here, the entry's descriptions decide. */
+export const reminderEntries = sqliteTable(
+  "reminder_entries",
+  {
+    reminderId: text("reminder_id").notNull().references(() => reminders.id, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    done: integer("done", { mode: "boolean" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.reminderId, t.eventId] }), index("reminder_entry_event_idx").on(t.eventId)],
 );

@@ -342,6 +342,87 @@ test("account, garage, entries, reports, import and undo", async ({ page, browse
     await expect(page.getByText("0 already logged.")).toBeVisible();
   });
 
+  await test.step("an export comes back in whole, and adds nothing where it came from", async () => {
+    const choose = (name: string, text: string) => page.getByLabel("CSV file").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+    const csv = await (await page.request.get("/api/export")).text();
+    expect(csv.trim().split("\n")).toHaveLength(6);
+    await choose("all.csv", csv);
+    await expect(page.getByText("5 rows, 4 entries: 0 ready, 0 with problems, 4 already logged.")).toBeVisible();
+
+    await page.goto("/vehicles/new");
+    await page.getByLabel("Name").fill("Copy");
+    await page.getByLabel("Starting odometer").fill("50,000");
+    await page.getByLabel("On this date").fill("2026-01-01");
+    await page.getByRole("button", { name: "Add vehicle" }).click();
+    await page.getByRole("link", { name: "Import a CSV" }).click();
+    // Two cars in one file: it asks which one.
+    await choose("two.csv", `${csv.trim()}\n2026-03-01,Van,9,Other cost,,Insurance,,,,90,,,,\n`);
+    await expect(page.getByRole("button", { name: "Import 0 entries" })).toBeDisabled();
+    await page.getByLabel("This file has 2 vehicles. Import").selectOption("Wagon");
+    await page.getByRole("button", { name: "Import 4 entries" }).click();
+    await page.getByRole("link", { name: "See the history" }).click();
+    await expect(page.getByTestId("cost-per")).toHaveText("40.0¢");
+    await expect(page.getByRole("link", { name: /Oil change, Two tires.*\$300\.00/ })).toBeVisible();
+    const both = (await (await page.request.get("/api/export")).text()).trim().split("\n").slice(1).map((l) => l.trim().split(","));
+    const of = (car: string) => both.filter((r) => r[1] === car).map((r) => [r[0], ...r.slice(3)].join());
+    expect(of("Copy").sort()).toEqual(of("Wagon").sort());
+  });
+
+  await test.step("money back, ticked reminders and searching the history", async () => {
+    await page.getByRole("link", { name: "Add a reminder" }).click();
+    await page.getByLabel("What’s it for?").fill("Brake check");
+    await page.getByLabel("Every (months)").fill("1");
+    await page.getByLabel("Date").fill("2026-01-01");
+    await page.getByRole("button", { name: "Add reminder" }).click();
+    await expect(page.getByText("Was due Feb 1, 2026")).toBeVisible();
+    await page.getByRole("button", { name: "Mark Brake check as done today" }).click();
+    await expect(page.getByText("Was due Feb 1, 2026")).toBeHidden();
+    await page.getByTestId("saved").getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("Was due Feb 1, 2026")).toBeVisible();
+
+    await page.getByRole("link", { name: "Add service" }).click();
+    await page.getByLabel("Date").fill("2026-03-05");
+    await page.getByLabel("Shop").fill("Joe’s Garage");
+    await page.getByLabel("Description").fill("Rebate on the tires");
+    await page.getByLabel("Cost").fill("20");
+    await page.getByLabel(/^This is money back/).check();
+    await expect(page.getByLabel("Brake check")).not.toBeChecked();
+    await page.getByLabel("Brake check").check();
+    await page.getByRole("button", { name: "Save service" }).click();
+    await expect(page.getByTestId("cost-per")).toHaveText("38.0¢");
+    await expect(page.getByText("Was due Apr 5, 2026")).toBeVisible();
+    await page.getByRole("link", { name: /^Rebate on the tires.*money back.*-\$20\.00/ }).click();
+    await expect(page.getByLabel("Cost")).toHaveValue("20.00");
+    await expect(page.getByLabel(/^This is money back/)).toBeChecked();
+    await expect(page.getByLabel("Brake check")).toBeChecked();
+    // Adding one more makes the list long enough to search.
+    await page.getByRole("link", { name: "Cancel" }).click();
+    await page.getByRole("link", { name: "Add other cost" }).click();
+    await page.getByLabel("Date").fill("2026-03-06");
+    await page.getByLabel("Description").fill("Parking");
+    await page.getByLabel("Cost").fill("0");
+    await page.getByRole("button", { name: "Save cost" }).click();
+    await page.getByLabel("Search the history").fill("joe's");
+    await expect(page.getByText("1 entry, -$20.00")).toBeVisible();
+    await page.getByRole("link", { name: /^Rebate on the tires/ }).click();
+    await page.getByRole("link", { name: "Cancel" }).click();
+    await page.getByLabel("Show", { exact: true }).selectOption("Fill-ups");
+    await expect(page.getByText("3 entries, $100.00")).toBeVisible();
+    await page.getByLabel("Search the history").fill("zebra");
+    await expect(page.getByText("Nothing in this car’s history matches.")).toBeVisible();
+
+    await page.goto("/reports?range=custom&from=2026-03-31&to=2026-02-31");
+    await expect(page.getByLabel("To", { exact: true })).toHaveValue("");
+    await page.getByLabel("To", { exact: true }).fill("2026-02-15");
+    await expect(page.getByText("From is later than To")).toBeVisible();
+    await page.goto("/garage");
+    await page.getByRole("link", { name: "Copy", exact: true }).click();
+    await page.getByRole("link", { name: "Edit vehicle" }).click();
+    await page.getByRole("button", { name: "Delete vehicle" }).click();
+    await page.getByRole("button", { name: "Delete it all" }).click();
+    await expect(page.getByRole("link", { name: "Wagon", exact: true })).toBeVisible();
+  });
+
   await test.step("edit and delete an entry", async () => {
     await page.goto("/garage");
     await page.getByRole("link", { name: "Wagon", exact: true }).click();

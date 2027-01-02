@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { saveEvent, type EventInput } from "@/lib/actions";
 import { carry, dropDraft, heldDraft, holdDraft, settleDraft, switchDraft, type Draft, type FuelBox as Fuel } from "@/lib/draft";
 import { parseEntry } from "@/lib/entry";
+import { mentions } from "@/lib/reminders";
 import type { OpenTank } from "@/lib/metrics";
 import type { Suggestions } from "@/lib/suggest";
 import { distanceWord, efficiencyLabel, efficiencyValue, fromMetres, formatUnitPrice, toMetres, toMilli, toMillilitres, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
+import { useKept } from "./use-kept";
 import { useUnsaved } from "./use-unsaved";
 import { Check, Field, Problem, Select, Submit, useSave } from "./ui";
 
@@ -19,14 +21,16 @@ type Props = {
   initial: Omit<EventInput, "confirmed">;
   lastOdometer: string;
   units: { distance: string; volume: string; currency: string; decimals: number };
-  categories: { id: string; name: string }[];
+  categories: { id: string; name: string; credit: boolean }[];
+  /** This car's reminders, to tick off. */
+  reminders: { id: string; name: string }[];
   /** What this fill-up is measured from. Null when there's no full tank before it, or it's an old entry. */
   tank: OpenTank | null;
   prefs: Prefs;
   suggestions: Suggestions;
 };
 
-export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories, tank, prefs, suggestions }: Props) {
+export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, categories, reminders, tank, prefs, suggestions }: Props) {
   // Coming from another car or type of entry, what was typed there comes along.
   const [start] = useState(() => {
     const held = eventId ? null : heldDraft();
@@ -53,6 +57,7 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
   const [touched, setTouched] = useState<Fuel[]>(start.draft?.touched ?? ["total", "volume"]);
   const parked = start.draft?.parked ?? null;
   useEffect(() => { if (!eventId) holdDraft({ v, price, touched, parked } satisfies Draft); }, [eventId, v, price, touched, parked]);
+  useKept({ v, price, touched }, (kept) => { setV({ ...initial, ...kept.v }); setPrice(kept.price); setTouched(kept.touched); touch(); });
   useEffect(() => { settleDraft(); return dropDraft; }, []);
 
   function solve(n: Record<Fuel, string>, unknown: Fuel): string {
@@ -78,10 +83,14 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
   const fuel = (k: Fuel, value: string) => ({ value, className: "input input-big", autoComplete: "off", inputMode: "decimal" as const, onChange: (e: React.ChangeEvent<HTMLInputElement>) => changeFuel(k, e.target.value) });
 
   const setItem = (i: number, patch: Partial<(typeof v.items)[number]>) => set({ items: v.items.map((it, n) => (n === i ? { ...it, ...patch } : it)) });
-  const sum = v.items.reduce((n, i) => n + (parseEntry(i.cost, "thousands") ?? 0), 0);
+  const credit = new Set(categories.filter((c) => c.credit).map((c) => c.id));
+  const sum = v.items.reduce((n, i) => n + (parseEntry(i.cost, "thousands") ?? 0) * (i.back || credit.has(i.categoryId) ? -1 : 1), 0);
+
+  // Ticked when the description names it, until the person says otherwise.
+  const ticked = (r: { id: string; name: string }) => v.reminders[r.id] ?? v.items.some((i) => mentions(i.description, r.name));
 
   async function submit(confirmed: boolean) {
-    if (!(await save(() => saveEvent(vehicleId, eventId, { ...v, confirmed })))) return;
+    if (!(await save(() => saveEvent(vehicleId, eventId, { ...v, reminders: isFuel ? {} : Object.fromEntries(reminders.map((r) => [r.id, ticked(r)])), confirmed })))) return;
     announce(eventId ? "Changes saved" : isFuel ? `Fill-up saved${live?.economy ? `: ${live.economy} ${efficiencyLabel(prefs)}` : ""}` : v.type === "service" ? "Service saved" : "Cost saved");
     leave(() => router.push(back));
   }
@@ -140,14 +149,22 @@ export function EventForm({ vehicleId, eventId, initial, lastOdometer, units, ca
                   </Select>
                   <Field label="Cost" suffix={units.currency} inputMode="decimal" required value={it.cost} onChange={(e) => setItem(i, { cost: e.target.value })} />
                 </div>
+                {!credit.has(it.categoryId) && <Check label="This is money back, like a refund or discount" checked={it.back} onChange={(e) => setItem(i, { back: e.target.checked })} />}
                 {v.items.length > 1 && <button type="button" className="link link-tap" aria-label={`Remove line ${i + 1}`} onClick={() => set({ items: v.items.filter((_, n) => n !== i) })}>Remove this line</button>}
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" className="btn" onClick={() => set({ items: [...v.items, { categoryId: v.items.at(-1)!.categoryId, description: "", cost: "" }] })}>Add another line</button>
+              <button type="button" className="btn" onClick={() => set({ items: [...v.items, { categoryId: v.items.at(-1)!.categoryId, description: "", cost: "", back: false }] })}>Add another line</button>
               {v.items.length > 1 && <p className="num font-semibold">Total {sum.toFixed(units.decimals)} {units.currency}</p>}
             </div>
           </fieldset>
+          {reminders.length > 0 && (
+            <fieldset>
+              <legend className="text-lg font-bold">This also takes care of</legend>
+              <p className="text-muted">Ticked reminders start over from this date.</p>
+              {reminders.map((r) => <Check key={r.id} label={r.name} checked={ticked(r)} onChange={(e) => set({ reminders: { ...v.reminders, [r.id]: e.target.checked } })} />)}
+            </fieldset>
+          )}
         </>
       )}
       </div>

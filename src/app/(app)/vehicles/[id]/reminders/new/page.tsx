@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <FormHead v={vehicle} title="Add a reminder" />
       <ReminderForm
         vehicleId={v.id} reminderId={null} prefs={prefs}
-        entries={v.events.map(({ date, odometer, items }) => ({ date, odometer, items }))}
+        entries={v.events.map(({ date, odometer, items, reminders }) => ({ date, odometer, items, reminders }))}
         initial={{ name: "", everyDistance: "", everyMonths: "", date: "", odometer: distanceInput(readings(v.metric).at(-1)!.odometer, prefs.distanceUnit), own: false }}
       />
     </>

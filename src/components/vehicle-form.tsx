@@ -8,6 +8,7 @@ import { Car } from "./car";
 import { BackLink } from "./chrome";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
+import { useKept } from "./use-kept";
 import { useUnsaved } from "./use-unsaved";
 import { Field, Problem, Submit, useSave } from "./ui";
 
@@ -17,6 +18,7 @@ export function VehicleForm({ id, initial, unit }: { id: string | null; initial:
   const router = useRouter();
   const { touch, leave } = useUnsaved();
   useToday(!initial.startDate, (d) => setV((o) => (o.startDate ? o : { ...o, startDate: d })));
+  useKept(v, (kept) => { setV({ ...initial, ...kept }); touch(); });
   const bind = (k: Exclude<keyof VehicleInput, "body" | "paint">) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
   async function submit(confirmed: boolean) {
     const r = await save(() => saveVehicle(id, v, confirmed));

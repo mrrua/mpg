@@ -24,10 +24,12 @@ export default async function Page({ params }: Props) {
   const work = v.events.flatMap((e) => {
     // Bills such as insurance are the owner's business, not part of the car's history.
     const items = e.type === "service" ? e.items : e.items.filter((i) => SERVICE_CATEGORIES.has(i.categoryId));
-    if (!items.length) return [];
+    // A refund lowers what the work cost, but isn't work itself.
+    const work = items.filter((i) => i.cost >= 0);
+    if (!work.length) return [];
     return [{
       id: e.id, date: formatDate(e.date), odometer: e.odometer === null ? null : formatDistance(e.odometer, prefs), shop: e.vendor,
-      done: items.map((i) => i.description || names.get(i.categoryId)!), cost: formatMoney(items.reduce((n, i) => n + i.cost, 0), prefs),
+      done: work.map((i) => i.description || names.get(i.categoryId)!), cost: formatMoney(items.reduce((n, i) => n + i.cost, 0), prefs),
     }];
   });
   return (

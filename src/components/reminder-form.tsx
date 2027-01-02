@@ -7,6 +7,7 @@ import { lastMatch } from "@/lib/reminders";
 import { formatDate, formatDistance, type Prefs } from "@/lib/units";
 import { announce } from "./saved-note";
 import { useToday } from "./use-today";
+import { useKept } from "./use-kept";
 import { useUnsaved } from "./use-unsaved";
 import { Answer, ErrorNote, Field, Submit, useSave } from "./ui";
 
@@ -23,8 +24,9 @@ export function ReminderForm({ vehicleId, reminderId, initial, entries, prefs }:
   const { touch, leave } = useUnsaved();
   const back = `/vehicles/${vehicleId}`;
   useToday(!initial.date, (d) => setV((o) => (o.date ? o : { ...o, date: d })));
+  useKept(v, (kept) => { setV({ ...initial, ...kept }); touch(); });
   const text = (k: "name" | "everyDistance" | "everyMonths" | "date" | "odometer") => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
-  const match = lastMatch(v.name, entries);
+  const match = lastMatch({ id: reminderId, name: v.name }, entries);
   const found = match && !v.own;
 
   return (
@@ -72,7 +74,7 @@ export function ReminderForm({ vehicleId, reminderId, initial, entries, prefs }:
             </>
           )}
         </fieldset>
-        <p className="border-t border-line pt-4 text-muted">It starts over when you log an entry with {v.name.trim() ? <strong className="break-words text-ink">{v.name.trim()}</strong> : "this name"} in the description.</p>
+        <p className="border-t border-line pt-4 text-muted">It starts over when you tick it on an entry. It’s ticked for you when the description has {v.name.trim() ? <strong className="break-words text-ink">{v.name.trim()}</strong> : "this name"} in it.</p>
       </div>
       <Answer to={problem}><ErrorNote>{problem?.error}</ErrorNote></Answer>
       <div className="glass save-bar mt-4">
